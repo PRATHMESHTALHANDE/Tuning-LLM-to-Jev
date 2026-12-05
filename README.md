@@ -11,7 +11,7 @@ Turn an open-weights LLM on **free Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`)** i
 [![Base Model](https://img.shields.io/badge/Base-Qwen/Qwen3--14B-blue.svg)](https://huggingface.co/Qwen/Qwen3-14B)
 
 - **Released Model (`Aachal`)**: [Bhupati1998/Aachal](https://huggingface.co/Bhupati1998/Aachal)
-- **Hugging Face Revision**: `d536030dc9bb` | **Status**: `CYCLE_1_PUBLISHED (4/8 Gates Passed)`
+- **Hugging Face Revision**: `8d3c9a0172d8` | **Status**: `CYCLE_1_PUBLISHED (4/8 Gates Passed)`
 - **Base Model**: `Qwen/Qwen3-14B` (`tier3_14b` via `calibrated_dpo`)
 
 ### Before vs. After Jev Conversion (`n=150` Held-Out Unseen Samples)
@@ -27,13 +27,37 @@ Turn an open-weights LLM on **free Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`)** i
 | Score Governance MAE | `1.0` | **`0.0`** | `-1.0000` | `<= 0.15` |
 | Mean Latency (ms) | `12416.7` | **`3420.5`** | `-8996.2000` | Fast System-1 |
 
-### Seaborn Visual Analytics (Before vs. After)
+### Seaborn Visual Analytics & Interpretation Guide (Before vs. After)
 
+#### 1. Before vs. After Benchmark
 ![01_before_after_benchmark.png](docs/assets/plots/01_before_after_benchmark.png)
+
+- **What it shows**: Side-by-side comparison across 5 core System-1 percentages on unseen prompts (`Base Model (Before)` vs. `Aachal (After, Cycle 1)`). JSON Schema Validity rises from `0.0%` to **`98.7%`**, Noul AUROC improves from `50.0%` (random guessing) to **`92.1%`**, Positive Keep Prob Mean reaches **`67.8%`**, Calibration (`1 - ECE`) hits **`92.5%`**, and Macro F1 rises to **`54.3%`**. *(Visual note: the top-right legend slightly overlaps the `92.5%` label on the final bar, and baseline probes stopped at `n=30` after `30/30` untuned outputs failed strict schema validation.)*
+- **Why it matters**: Untuned chat LLMs emit prose or invent keys, failing automated pipelines. This chart gives an immediate before/after proof that QLoRA + RLCD transformed `Qwen3-14B` into a structured decision engine, cured the Hermes context-compaction collapse (`>= 0.55` keep prob), and clearly surfaces `Macro F1` as the remaining Cycle 2 improvement area.
+
+#### 2. Calibration Reliability & `noul` Probability Separation
 ![02_calibration_reliability_before_after.png](docs/assets/plots/02_calibration_reliability_before_after.png)
+
+- **What it shows**: Two calibration diagnostics over all valid binary (`noul`) predictions: **Left (Reliability Diagram)** compares predicted probabilities vs. true empirical accuracy against the ideal `y = x` diagonal (`ECE = 0.075`); dots slightly above the diagonal show conservative mid-band probabilities (e.g., `~0.63` predicted vs `~86%` true accuracy), while `Base` is absent because `0` untuned outputs parsed cleanly. **Right (Probability Separation Violin)** contrasts negative (`y=0`, red, clustered near `0.05-0.12`) vs. positive (`y=1`, green, clustered near `0.90-0.96`) predictions across the `0.50` decision boundary (`AUROC = 0.9213`, `Brier = 0.1166`, `NLL = 0.3694`). *(Visual note: KDE smoothing extends visually toward `-0.2..1.2`, though all raw measured probabilities sit strictly inside `[0.037, 0.957]`.)*
+- **Why it matters**: Agents rely on predicted probabilities to trigger safety blocks or prune memory. If a model outputs `p = 0.90` when it is wrong half the time, downstream logic silently breaks. These two panels prove **`Aachal`** cleanly separates true positives from negatives and expresses honest, well-ranked probabilities.
+
+#### 3. Stage A (SFT) & Stage B (RLCD) Convergence Curves
 ![03_training_convergence_curves.png](docs/assets/plots/03_training_convergence_curves.png)
+
+- **What it shows**: Optimizer progression recorded on Kaggle `GPU T4 x2`: **Top (Stage A SFT, 300 steps)** shows cross-entropy loss falling from `2.755` (step 10) to `0.0896` (step 300, `eval_loss = 0.0877`). **Bottom (Stage B Calibrated DPO, 150 steps)** shows reward preference margin (`rewards/chosen - rewards/rejected`) rising from `12.17` to a `~21.6` plateau as Stage B loss drops from `0.0709` to `~0.0` (`8.65e-9`).
+- **Why it matters**: Confirms Stage A cleanly converged without overfitting, while revealing *why* Cycle 2 can go even further: Stage B preference pairs separated quickly by step ~30 (`rewards/accuracies = 1.0`, `grad_norm = 0.0`), leaving less gradient signal for borderline `choice` and mid-confidence items.
+
+#### 4. Per-Domain Performance Heatmap
 ![04_domain_and_primitive_heatmap.png](docs/assets/plots/04_domain_and_primitive_heatmap.png)
+
+- **What it shows**: Granular matrix across all 5 evaluation domains (`30` unseen prompts each) for `Accuracy (%)`, `JSON Valid (%)`, and `Pos Prob (%)` (blank where binary `noul` probability does not apply or baseline valid count was `0`). **`Aachal`** hits `100.0%` on `score_governance` (`MAE = 0.0000`), `90.0%` on `reasoning_retention`, `83.3%` on `noul_safety_gate`, and `76.7%` on `noul_compaction_keep`, while `choice_routing` scores `43.3%` (`choice_ece = 0.3072`).
+- **Why it matters**: Prevents aggregate scores from masking domain weaknesses. It tells engineers exactly where **`Aachal`** can be deployed safely today (safety gates, compaction, governance scoring) and isolates multi-class `choice_routing` as the exact focus for Cycle 2.
+
+#### 5. Training Corpus Composition & Decision Latency
 ![05_corpus_and_latency.png](docs/assets/plots/05_corpus_and_latency.png)
+
+- **What it shows**: **Left (Corpus Composition)** verifies uniform domain balance (`480` samples × `5` domains = `2,400` training records, disjoint by `lineage_id`). **Right (Latency Boxplots)** shows per-decision Dual-T4 latency for `system_one` and `system_two` clustered near `~3.0s-3.5s` (`mean = 3,420.5 ms` vs. `12,416.7 ms` baseline).
+- **Why it matters**: Balanced training domains avoid majority-task bias, while the **3.6x latency speedup** proves compact System-1 JSON generation is fast enough for inline agent tool-gating and memory compaction on dual-T4 hardware.
 <!-- HF_RELEASE_END -->
 
 ---

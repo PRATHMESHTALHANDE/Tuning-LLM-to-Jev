@@ -35,11 +35,13 @@ Zero-shot base models frequently guess field names (`"action": "block"`, missing
 | **Mean Latency (ms)** | Average milliseconds per decision query in batched Dual-T4 evaluation | Lower | **`3,420.5 ms`** (3.6x faster) |
 
 ### Reading the 5 Seaborn Charts (`docs/assets/plots/`)
-1. `01_before_after_benchmark.png`: Side-by-side Before/After bar comparison across the 5 headline percentages.
-2. `02_calibration_reliability_before_after.png`: Left panel compares predicted vs. true empirical accuracy against the ideal `y = x` diagonal; right violin plot shows clean separation between negative (`y=0`) and positive (`y=1`) `noul` probabilities.
-3. `03_training_convergence_curves.png`: Loss and DPO reward-margin progression across Stage A and Stage B optimizer steps.
-4. `04_domain_and_primitive_heatmap.png`: Domain-by-domain comparison showing exact strengths (`score_governance`, `reasoning_retention`, `noul_safety_gate`, `noul_compaction_keep`) and remaining gap (`choice_routing`).
-5. `05_corpus_and_latency.png`: Training sample balance across the 5 Jev domains + latency speedup between System-1 and System-2.
+*(Full statistical walkthroughs and raw numbers for every chart are also documented in [EVALUATION_SHOWCASE.md](EVALUATION_SHOWCASE.md) and on the Hugging Face Model Card.)*
+
+1. **Before vs. After Benchmark (`01_before_after_benchmark.png`)**: Side-by-side percentage comparison across 5 headline metrics (`Base n=30` vs. `Aachal n=150`). Proves JSON validity jumped `0% -> 98.7%`, `noul` AUROC jumped `50.0% -> 92.1%`, and Hermes's compaction collapse (`Positive Keep Prob Mean = 67.8%`) is fixed, while surfacing `Macro F1 = 54.3%` as the Cycle 2 focus.
+2. **Calibration & Separation (`02_calibration_reliability_before_after.png`)**: Left reliability curve compares predicted confidence against true empirical accuracy vs. the ideal `y = x` line (`ECE = 0.075`); points sitting slightly above the diagonal indicate safe mid-band conservatism (e.g., `~0.63` predicted vs `~86%` actual). Right split violin proves clean separation between negatives (`y=0`, red, `~0.05–0.12`) and positives (`y=1`, green, `~0.90–0.96`); KDE tails visually stretch past `[0, 1]` while actual values remain strictly in `[0.037, 0.957]`.
+3. **Training Curves (`03_training_convergence_curves.png`)**: Stage A SFT loss drops `2.755 -> 0.090` (`eval_loss = 0.0877`), confirming clean schema acquisition. Stage B DPO reward margin climbs `12.17 -> 21.61` as loss drops toward `0.0`, diagnosing early saturation (~step 30) once offline pairs separated easily.
+4. **Domain Heatmap (`04_domain_and_primitive_heatmap.png`)**: Pinpoints exactly where **`Aachal`** is production-ready today (`score_governance` `100%`, `reasoning_retention` `90%`, `noul_safety_gate` `83.3%`, `noul_compaction_keep` `76.7%`) vs. the remaining Cycle 2 gap (`choice_routing` `43.3%`).
+5. **Corpus & Latency (`05_corpus_and_latency.png`)**: Confirms uniform `480` samples across all 5 training domains (`2,400` total) and a **3.6x inference speedup** (`12.4s -> 3.42s` mean latency) across `system_one` and `system_two` JSON outputs.
 
 ---
 

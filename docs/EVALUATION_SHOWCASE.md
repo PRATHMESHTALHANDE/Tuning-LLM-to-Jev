@@ -37,22 +37,59 @@ This showcase presents the **real empirical measurements** captured before and a
 
 ---
 
-## 3. Seaborn Visual Analytics
+## 3. Seaborn Visual Analytics (Detailed Guide: What Each Chart Shows & Why It Matters)
 
 ### 1. Before vs. After Benchmark
 ![Before vs After Benchmark](assets/plots/01_before_after_benchmark.png)
 
+- **What It Shows (How to Read It)**: Compares five headline percentages side by side for the unmodified **`Base Model (Before)`** (`Qwen/Qwen3-14B`, `n=30` baseline probes) versus **`Jev-LLM / Aachal (After)`** (`n=150` unseen held-out prompts):
+  - **JSON Schema Validity** climbs from **`0.0%`** to **`98.7%`** (`148/150` strict Pydantic passes).
+  - **Noul AUROC** climbs from **`50.0%`** (random chance) to **`92.1%`** (`0.9213`).
+  - **Positive Keep Prob Mean** rises from **`0.0%`** to **`67.8%`** (`0.6781`).
+  - **Calibration (`1 - ECE`)** improves from **`0.0%`** (`ECE=1.0`) to **`92.5%`** (`1 - 0.0753`).
+  - **Macro F1 Score** climbs from **`0.0%`** to **`54.3%`**.
+  - *(Reading note: the legend box in the top-right slightly overlaps the `92.5%` bar label, and the baseline run stopped at `n=30` after `30/30` base outputs failed schema validation at `~12.4s` per prompt.)*
+- **Why It Matters**: Free-form LLMs routinely invent field names (`"action": "block"`) or emit `<think>` commentary instead of strict JSON, breaking automated agent pipelines `100%` of the time. This chart gives direct before/after evidence that 4-bit QLoRA + RLCD turned `Qwen3-14B` into a structured System-1 classifier/scorer, eliminated Hermes's `<= 0.20` context-compaction collapse (`Positive Keep Prob Mean >= 0.55`), and transparently flags `Macro F1` as the single metric pulled down by Cycle 1's `choice_routing` gap.
+
 ### 2. Calibration Reliability & `noul` Probability Separation
 ![Calibration Reliability](assets/plots/02_calibration_reliability_before_after.png)
+
+- **What It Shows (How to Read It)**: Two diagnostic views over all **`89` valid binary (`noul`) predictions** (`50` positive `y=1`, `39` negative `y=0`):
+  - **Left Panel — Reliability Diagram**: Groups predicted probabilities into confidence bins (x-axis) and plots each bin's true empirical accuracy (y-axis) against the black dashed **`y = x` Perfect Calibration** line (`ECE = 0.0753`, `Brier = 0.1166`, `NLL = 0.3694`). Notice:
+    1. No `Base` curve appears because `baseline_probs.json` contains `0` valid `noul` probabilities (`0/30` parsed).
+    2. All Cycle 1 points sit slightly **above** the dashed diagonal (e.g., when **`Aachal`** outputs `p ≈ 0.63`, empirical accuracy is `~86%`). That means the model is mildly *conservative / under-confident* in the mid-range rather than dangerously overconfident.
+  - **Right Panel — `Noul` Probability Separation (`y=0` vs. `y=1`)**: Split violin plot comparing predicted probabilities when the ground-truth label is negative (**`y=0`**, red) vs. positive (**`y=1`**, green) relative to the `p = 0.50` decision threshold. Negatives pack tightly near `0.05–0.12`, while positives pack tightly near `0.90–0.96`. *(Visual note: Seaborn's Gaussian KDE smoothing draws curve tails visually to `-0.2..1.2`, whereas every actual raw prediction in `eval_probs.json` lies strictly inside `[0.037, 0.957]`.)*
+- **Why It Matters**: Binary accuracy alone is not enough when agents trigger security blocks or discard context based on predicted confidence. A model that predicts `p = 0.95` while only being right `50%` of the time causes silent production failures. These two plots prove **`Aachal`** separates positive vs. negative evidence (`AUROC = 0.9213`) *and* outputs grounded, non-collapsed probabilities rather than constant guesses.
 
 ### 3. Stage A (SFT) & Stage B (Calibrated DPO) Training Curves
 ![Training Convergence](assets/plots/03_training_convergence_curves.png)
 
+- **What It Shows (How to Read It)**: Real optimizer metrics logged across the 5h 24m Kaggle `GPU T4 x2` run:
+  - **Top Panel — Stage A (SFT, 300 steps / 2 epochs)**: Next-token cross-entropy `loss` drops rapidly from **`2.755`** at step 10 to **`~0.10`** around step 50 and holds steady through step 300 (`loss = 0.0896`, held-out `eval_loss = 0.0877`).
+  - **Bottom Panel — Stage B (Calibrated Brier-DPO, 150 steps / 1 epoch)**: Tracks `RLCD Reward Margin` (`rewards/chosen - rewards/rejected`) rising from **`12.17`** at step 10 to a plateau near **`~21.5–22.0`** (`21.61` at step 150, `rewards/accuracies = 1.0`), while `Stage B Loss` drops from **`0.0709`** toward **`0.0`** (`8.65e-9` at step 150).
+- **Why It Matters**: Optimizer curves validate *both* stability and what to change next:
+  1. Stage A learned the strict Jev JSON schema cleanly with **zero divergence** between train and eval loss (`~0.09` vs `0.0877`).
+  2. Stage B quickly reinforced proper-scoring preference margins — **and saturated early (~step 30)** once the offline DPO pairs became easy for the SFT adapter to separate (`grad_norm = 0.0`). That explains why mid-bin calibration (`ECE = 0.0753`) and `choice_routing` plateaued in Cycle 1, guiding Cycle 2 toward harder near-boundary contrastive pairs or online GRPO.
+
 ### 4. Per-Domain & Primitive Performance Heatmap
 ![Domain Heatmap](assets/plots/04_domain_and_primitive_heatmap.png)
 
+- **What It Shows (How to Read It)**: Side-by-side performance grid comparing `Base Model (Before)` vs. `Jev-LLM / Aachal (After)` across all **5 evaluation domains** (`30` held-out unseen samples each) and **3 metrics**:
+  - **Accuracy (%)**: exact match (`noul` / `choice`) or within `±0.15` tolerance (`score`).
+  - **JSON Valid (%)**: strict Pydantic v2 validation rate.
+  - **Pos Prob (%)**: mean predicted positive probability for `noul` domains *(intentionally blank on `choice_routing`, `score_governance`, and `0`-parse baseline rows)*.
+  - `score_governance` hits **`100.0% / 100.0%`**, `reasoning_retention` hits **`90.0% / 100.0%` (`80.7%` pos prob)**, `noul_safety_gate` hits **`83.3% / 96.7%` (`71.4%` pos prob)**, `noul_compaction_keep` hits **`76.7% / 100.0%` (`67.8%` pos prob)**, and `choice_routing` sits at **`43.3% / 96.7%`**.
+- **Why It Matters**: Single headline metrics mask where a model succeeds vs. struggles. This heatmap acts as a deployment safety map: it proves **`Aachal`** is ready today for governance scoring, safety gating, and compaction filtering, while clearly isolating `choice_routing` (`43.3%`, `choice_ece = 0.3072`) as the exact workload to reinforce in Cycle 2.
+
 ### 5. Training Corpus Composition & System-1 vs. System-2 Latency
 ![Corpus and Latency](assets/plots/05_corpus_and_latency.png)
+
+- **What It Shows (How to Read It)**: Two operational diagnostics:
+  - **Left Panel — Training Corpus Composition**: Horizontal bar counts showing an exact uniform split of **`480` samples per domain** (`2,400` total SFT examples across 5 domains), grouped by disjoint `lineage_id` to guarantee zero template leakage into evaluation.
+  - **Right Panel — Decision Latency (`System-1` vs. `System-2`)**: Boxplots of per-query inference time (ms) on Dual-T4 during held-out evaluation (`mean_latency_ms = 3,420.5 ms`, with typical interquartile spreads near `3,020–3,480 ms` and occasional upper outliers up to `~5.7 s`), down from **`12,416.7 ms`** on the unmodified base model.
+- **Why It Matters**:
+  1. Balanced domain counts guarantee that no single task overwhelms LoRA gradient updates (`20%` weight each).
+  2. The **3.6x latency reduction** (`12.4 s -> 3.4 s`) proves that replacing verbose `<think>` tokens with compact typed JSON makes live inline gating viable on free Dual-T4 GPUs. *(System-1 and System-2 show similar boxes because both emit compact bounded JSON during Cycle 1 evaluation.)*
 
 ---
 
