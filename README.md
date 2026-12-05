@@ -1,5 +1,9 @@
 # Tuning LLM to Jev — `Aachal` (`Qwen3-14B` System-1 Decision Engine)
 
+<p align="center">
+  <img src="docs/assets/aachal_mascot.jpg" width="160" alt="Aachal — Open-Source Jev System-1 Anime Mascot" />
+</p>
+
 Turn an open-weights LLM on **free Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`)** into **`Aachal`**, a schema-enforced, probability-calibrated **Jev System-1 Decision Model** (`noul`, `choice`, `score`) using **4-bit NF4 QLoRA + SFT -> Calibrated Brier-DPO (RLCD)**, with **zero secret leaks** across Kaggle, Hugging Face, and GitHub.
 
 ---
@@ -11,7 +15,7 @@ Turn an open-weights LLM on **free Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`)** i
 [![Base Model](https://img.shields.io/badge/Base-Qwen/Qwen3--14B-blue.svg)](https://huggingface.co/Qwen/Qwen3-14B)
 
 - **Released Model (`Aachal`)**: [Bhupati1998/Aachal](https://huggingface.co/Bhupati1998/Aachal)
-- **Hugging Face Revision**: `cc4413d46382` | **Status**: `CYCLE_1_PUBLISHED (4/8 Gates Passed)`
+- **Hugging Face Revision**: `e22c16c69769` | **Status**: `CYCLE_1_PUBLISHED (4/8 Gates Passed)`
 - **Base Model**: `Qwen/Qwen3-14B` (`tier3_14b` via `calibrated_dpo`)
 
 ### Before vs. After Jev Conversion (`n=150` Held-Out Unseen Samples)

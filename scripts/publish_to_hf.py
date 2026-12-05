@@ -277,6 +277,7 @@ def build_model_card(
     quantized_loader_id: str = "unsloth/Qwen3-14B-bnb-4bit",
     cycles: int = 1,
     converged: Optional[bool] = None,
+    mascot_path: Optional[str] = "assets/aachal_mascot.jpg",
 ) -> str:
     name = repo_id.split("/")[-1]
     base_m = baseline_metrics or {}
@@ -292,6 +293,11 @@ def build_model_card(
     eco_md = _render_ecosystem_comparison(name, metrics)
     samples_md = _render_sample_comparisons(baseline_samples, after_samples)
     conv_text = "PASSED (8/8 gates)" if converged else f"Cycle {cycles} Checkpoint (4/8 gates passed; choice_routing & ECE refinement queued for Cycle 2)"
+    mascot_md = (
+        f'\n<p align="center">\n  <img src="{mascot_path}" width="160" alt="{name} — Open-Source Jev System-1 Anime Mascot" />\n</p>\n'
+        if mascot_path
+        else ""
+    )
 
     return f"""---
 language:
@@ -332,7 +338,7 @@ model-index:
 ---
 
 # {name} — Jev System-1 Calibrated Decision Model (`Qwen3-14B` QLoRA + RLCD)
-
+{mascot_md}
 **`{name}`** converts [`{base_model}`](https://huggingface.co/{base_model}) into a structured, probability-calibrated **System-1 Decision Engine** trained on **Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`)** via 4-bit NF4 QLoRA + **RLCD Proper-Scoring-Rule Calibration** (Brier-DPO).
 
 Instead of verbose prose, **`{name}`** emits strict JSON conforming to three typed Jev primitives:
@@ -476,6 +482,13 @@ def publish_release(
     elif (stage_root / "plots").exists():
         copied_plots = sorted([p.name for p in (stage_root / "plots").glob("*.png")])
 
+    mascot_rel: Optional[str] = None
+    mascot_src = Path("docs/assets/aachal_mascot.jpg")
+    if mascot_src.exists():
+        (stage_root / "assets").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(mascot_src, stage_root / "assets" / "aachal_mascot.jpg")
+        mascot_rel = "assets/aachal_mascot.jpg"
+
     manifest_src = stage_root / "release_manifest.json"
     manifest_obj = json.loads(manifest_src.read_text(encoding="utf-8")) if manifest_src.exists() else {}
     quant_loader = manifest_obj.get("quantized_loader_id", "unsloth/Qwen3-14B-bnb-4bit")
@@ -495,6 +508,7 @@ def publish_release(
             quantized_loader_id=quant_loader,
             cycles=cycles,
             converged=converged,
+            mascot_path=mascot_rel,
         ),
         encoding="utf-8",
     )
