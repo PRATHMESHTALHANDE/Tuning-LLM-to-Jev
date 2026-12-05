@@ -1,0 +1,53 @@
+# Model Architecture & Kaggle Dual-T4 Quantization Config
+active_tier: "tier1_32b"
+
+tiers:
+  tier1_32b:
+    base_model_name_or_path: "unsloth/Qwen3-32B-bnb-4bit"
+    canonical_model_id: "Qwen/Qwen3-32B"
+    max_seq_length: 2048
+    rl_mode: "calibrated_dpo"  # Safe in 30 GB Dual-T4; switch to grpo_tight if desired
+    grpo_num_generations: 2
+    grpo_max_completion_length: 256
+  tier2_24b:
+    base_model_name_or_path: "mistralai/Mistral-Small-24B-Instruct-2501"
+    canonical_model_id: "mistralai/Mistral-Small-24B-Instruct-2501"
+    max_seq_length: 3072
+    rl_mode: "grpo"
+    grpo_num_generations: 2
+    grpo_max_completion_length: 384
+  tier3_14b:
+    base_model_name_or_path: "unsloth/Qwen3-14B-bnb-4bit"
+    canonical_model_id: "Qwen/Qwen3-14B"
+    max_seq_length: 4096
+    rl_mode: "grpo"
+    grpo_num_generations: 4
+    grpo_max_completion_length: 512
+
+hardware:
+  # Tesla T4 (Turing sm_75): NO native bf16, NO FlashAttention-2
+  torch_dtype: "float16"
+  device_map: "balanced"
+  attn_implementation: "sdpa"
+  trust_remote_code: true
+
+quantization:
+  load_in_4bit: true
+  bnb_4bit_compute_dtype: "float16"
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_use_double_quant: true
+
+lora:
+  r: 32
+  lora_alpha: 64
+  lora_dropout: 0.05
+  bias: "none"
+  task_type: "CAUSAL_LM"
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"

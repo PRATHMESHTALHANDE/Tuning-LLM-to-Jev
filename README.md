@@ -1,0 +1,110 @@
+# Tuning LLM to Jev — `Aachal` (`Qwen3-14B` System-1 Decision Engine)
+
+Turn an open-weights LLM on **free Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`)** into **`Aachal`**, a schema-enforced, probability-calibrated **Jev System-1 Decision Model** (`noul`, `choice`, `score`) using **4-bit NF4 QLoRA + SFT -> Calibrated Brier-DPO (RLCD)**, with **zero secret leaks** across Kaggle, Hugging Face, and GitHub.
+
+---
+
+## Released Hugging Face Model
+
+<!-- HF_RELEASE_START -->
+[![Hugging Face Model](https://img.shields.io/badge/HuggingFace-Bhupati1998/Aachal-yellow.svg)](https://huggingface.co/Bhupati1998/Aachal)
+[![Base Model](https://img.shields.io/badge/Base-Qwen/Qwen3--14B-blue.svg)](https://huggingface.co/Qwen/Qwen3-14B)
+
+- **Released Model (`Aachal`)**: [Bhupati1998/Aachal](https://huggingface.co/Bhupati1998/Aachal)
+- **Hugging Face Revision**: `d536030dc9bb` | **Status**: `CYCLE_1_PUBLISHED (4/8 Gates Passed)`
+- **Base Model**: `Qwen/Qwen3-14B` (`tier3_14b` via `calibrated_dpo`)
+
+### Before vs. After Jev Conversion (`n=150` Held-Out Unseen Samples)
+
+| Metric | Base Model (Before) | `Aachal` (After) | Measured Delta | Target Gate |
+| :--- | :---: | :---: | :---: | :---: |
+| JSON Schema Validity | `0.0` | **`0.9867`** | `+98.7%` | `>= 0.99` |
+| Expected Calibration Error (ECE) | `1.0` | **`0.0753`** | `-0.9247` | `<= 0.05` |
+| Brier Score (`noul`) | `1.0` | **`0.1166`** | `-0.8834` | `<= 0.14` |
+| AUROC (`noul`) | `0.5` | **`0.9213`** | `+0.4213` | `>= 0.88` |
+| Macro F1 | `0.0` | **`0.5428`** | `+0.5428` | `>= 0.82` |
+| Positive Keep Prob Mean | `0.0` | **`0.6781`** | `+0.6781` | `>= 0.55` |
+| Score Governance MAE | `1.0` | **`0.0`** | `-1.0000` | `<= 0.15` |
+| Mean Latency (ms) | `12416.7` | **`3420.5`** | `-8996.2000` | Fast System-1 |
+
+### Seaborn Visual Analytics (Before vs. After)
+
+![01_before_after_benchmark.png](docs/assets/plots/01_before_after_benchmark.png)
+![02_calibration_reliability_before_after.png](docs/assets/plots/02_calibration_reliability_before_after.png)
+![03_training_convergence_curves.png](docs/assets/plots/03_training_convergence_curves.png)
+![04_domain_and_primitive_heatmap.png](docs/assets/plots/04_domain_and_primitive_heatmap.png)
+![05_corpus_and_latency.png](docs/assets/plots/05_corpus_and_latency.png)
+<!-- HF_RELEASE_END -->
+
+---
+
+## Quick Navigation
+- **Full Before-vs-After Results & Visuals**: [docs/EVALUATION_SHOWCASE.md](docs/EVALUATION_SHOWCASE.md)
+- **Beginner-Friendly User Guide (4 Modules)**: [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
+- **Complete 12-Doc Technology Reference Library**: [docs/technologies/](docs/technologies/) *(below)*
+- **Self-Contained Kaggle Training Notebook**: [notebooks/01_kaggle_t4_jev_master.ipynb](notebooks/01_kaggle_t4_jev_master.ipynb)
+- **Dual-T4 Serving Launcher (`PEFT 4-bit` / `Ollama` + Cloudflare Tunnel)**: [notebooks/02_kaggle_dual_t4_jev_server.ipynb](notebooks/02_kaggle_dual_t4_jev_server.ipynb)
+
+---
+
+## End-to-End Architecture
+
+```text
+  [1. Disjoint Jev Corpus]        [2. Kaggle Dual-T4 (5h 24m Run)]         [3. Eval, HF Aachal & GitHub]
+  ┌──────────────────────┐       ┌─────────────────────────────────┐       ┌─────────────────────────────┐
+  │ 3 Typed Primitives:  │       │ Qwen3-14B (4-bit NF4 + LoRA)    │       │ Held-Out Unseen Eval (n=150)│
+  │ - noul  (p in 0..1)  │──────▶│ build_cuda0_head_device_map     │──────▶│ - Before 0% -> After 98.7%  │
+  │ - choice (router)    │       │ Stage A: _BalancedSFTTrainer    │       │ - 5 Seaborn Charts          │
+  │ - score  (0..1)      │       │ Stage B: _BalancedDPOTrainer    │       │ -> Hugging Face: Aachal     │
+  │ Lineage Group Splits │       │ TokenRedactor + _SecretBox      │       │ -> GitHub Showcase + Release│
+  └──────────────────────┘       └─────────────────────────────────┘       └─────────────────────────────┘
+```
+
+---
+
+## Technology Reference Library (12 Standalone Guides)
+
+Every library, algorithm, hardware workaround, security control, and MLOps script used in this project has its own dedicated documentation file for future reference:
+
+| # | Technology / Component | Reference Document |
+| :---: | :--- | :--- |
+| **01** | 4-bit NF4 Quantization & QLoRA (`bitsandbytes` + `peft`) | [01_qlora_nf4_bitsandbytes_peft.md](docs/technologies/01_qlora_nf4_bitsandbytes_peft.md) |
+| **02** | Turing `sm_75` Dual-T4 Split & Memory Cleanup (`accelerate` + NCCL Guards) | [02_dual_t4_accelerate_device_mapping.md](docs/technologies/02_dual_t4_accelerate_device_mapping.md) |
+| **03** | Stage A Supervised Fine-Tuning (`trl` `SFTTrainer` + `_BalancedSFTTrainer`) | [03_sft_trl_and_balanced_trainer.md](docs/technologies/03_sft_trl_and_balanced_trainer.md) |
+| **04** | Stage B RLCD Calibration (`DPOTrainer` / `GRPOTrainer` + Brier/Log-Score) | [04_rlcd_calibrated_dpo_and_proper_scoring.md](docs/technologies/04_rlcd_calibrated_dpo_and_proper_scoring.md) |
+| **05** | `Pydantic v2` Decision Primitives & Resilient JSON Parser | [05_pydantic_jev_contracts_and_parser.md](docs/technologies/05_pydantic_jev_contracts_and_parser.md) |
+| **06** | Calibration Metrics (`ECE`, `Brier`, `NLL`, `AUROC`, `F1`) & 8-Gate Evaluator | [06_calibration_metrics_and_convergence_gates.md](docs/technologies/06_calibration_metrics_and_convergence_gates.md) |
+| **07** | Disjoint Lineage Synthesis, Deduplication & Zero-Leakage Splits | [07_disjoint_corpus_and_leakage_guards.md](docs/technologies/07_disjoint_corpus_and_leakage_guards.md) |
+| **08** | Before/After Analytics Suite (`Seaborn` + `Matplotlib` + `Pandas`) | [08_seaborn_matplotlib_analytics.md](docs/technologies/08_seaborn_matplotlib_analytics.md) |
+| **09** | Zero-Leak Secret Hygiene & Notebook Token-Redaction Shield | [09_secret_hygiene_and_token_redactor.md](docs/technologies/09_secret_hygiene_and_token_redactor.md) |
+| **10** | Kaggle CLI Runner, Hugging Face Publisher & GitHub Release Sync | [10_kaggle_cli_hf_hub_and_github_release.md](docs/technologies/10_kaggle_cli_hf_hub_and_github_release.md) |
+| **11** | Live Dual-T4 Serving (`FastAPI`/`Uvicorn`, `Ollama`, `cloudflared`, `Hermes`) | [11_dual_t4_serving_fastapi_ollama_tunnel.md](docs/technologies/11_dual_t4_serving_fastapi_ollama_tunnel.md) |
+| **12** | Elephant-Goldfish Model (`EGM`) Workflow & `pytest` Verification Suite | [12_egm_architecture_and_pytest_verification.md](docs/technologies/12_egm_architecture_and_pytest_verification.md) |
+
+---
+
+## Local Verification & Quick Commands
+
+```bash
+pip install -r requirements.txt
+python scripts/secret_scan.py                    # Verify 0 secret leaks & clean notebooks
+python -m pytest tests/ -v                       # Run full schema, calibration, reward & security suite
+python scripts/kaggle_run.py quota               # Check remaining weekly Kaggle GPU quota
+python scripts/kaggle_run.py status              # Inspect Kaggle kernel worker status
+python scripts/publish_to_hf.py --repo-id Aachal # Publish Aachal + plots + Model Card to HF
+python scripts/release_to_github.py --push       # Sync manifest & Before/After plots to GitHub
+```
+
+---
+
+## Repository Structure
+
+- [`Agent.md`](Agent.md) / [`AGENTS.md`](AGENTS.md) — Master engineering spec & Kaggle Dual-T4 invariants
+- [`plan.md`](plan.md) — Phased implementation roadmap
+- [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) — Modular user guide (System-1 Jev concepts, reading charts, inference & reproduction)
+- [`docs/EVALUATION_SHOWCASE.md`](docs/EVALUATION_SHOWCASE.md) — Full Before-vs-After benchmark, domain table & 5 Seaborn plots
+- [`docs/technologies/`](docs/technologies/) — 12 standalone per-technology reference `.md` docs
+- [`notebooks/`](notebooks/) — AST-verified Kaggle training & serving notebooks
+- [`src/`](src/) — Configs, Pydantic schemas, corpus builder, RLCD rewards, calibration metrics, visualizer & Hermes adapter
+- [`scripts/`](scripts/) — Notebook generator, Kaggle runner, secret scanner, HF publisher & GitHub release syncer
+- [`tests/`](tests/) — `pytest` unit, security, visualizer & notebook verification suite

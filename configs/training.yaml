@@ -1,0 +1,48 @@
+# Resumable Two-Stage Kaggle Dual-T4 Training Configuration
+training:
+  output_dir: "/kaggle/working/checkpoints"
+  adapter_dir: "/kaggle/working/jev-lora-final"
+  state_file: "/kaggle/working/checkpoints/training_state.json"
+  hub_model_id: ""  # Set via HF_HUB_REPO_ID secret/env or notebook config
+  push_to_hub: true
+  hub_strategy: "checkpoint"
+
+  # Stage A: Supervised Fine-Tuning
+  sft:
+    num_train_epochs: 3
+    per_device_train_batch_size: 1
+    per_device_eval_batch_size: 1
+    gradient_accumulation_steps: 16
+    learning_rate: 0.0001
+    lr_scheduler_type: "cosine"
+    warmup_ratio: 0.05
+    weight_decay: 0.01
+    max_grad_norm: 0.3
+    optim: "paged_adamw_8bit"
+    fp16: true
+    bf16: false
+    gradient_checkpointing: true
+    logging_steps: 10
+    eval_steps: 50
+    save_steps: 50
+    save_total_limit: 2
+
+  # Stage B: RLCD Calibration (Calibrated DPO for 32B / GRPO for 14B-24B)
+  rlcd:
+    num_train_epochs: 2
+    per_device_train_batch_size: 1
+    gradient_accumulation_steps: 16
+    learning_rate: 0.00002
+    beta_dpo: 0.1
+    kl_coef_grpo: 0.04
+    brier_weight: 0.50
+    log_score_weight: 0.30
+    schema_weight: 0.20
+    save_steps: 25
+    save_total_limit: 2
+
+  # Kaggle Session Watchdog (saves cleanly before 9h/12h timeout)
+  watchdog:
+    max_session_minutes: 480
+    check_convergence_every_cycles: 1
+    max_cycles: 12

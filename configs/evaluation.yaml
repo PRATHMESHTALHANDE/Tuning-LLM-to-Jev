@@ -1,0 +1,16 @@
+# Jev Convergence Gate & Calibration Evaluation Configuration
+evaluation:
+  eval_dataset_path: "data/evaluation/jev_eval_v1.jsonl"
+  report_output_path: "outputs/evaluation/jev_convergence_report.md"
+  num_calibration_bins: 10
+  temperature_scaling: true
+  max_new_tokens: 256
+  do_sample: false
+
+convergence_gates:
+  min_json_schema_validity: 0.99
+  max_ece: 0.05
+  max_brier_score: 0.14
+  min_macro_f1: 0.82
+  min_auroc: 0.88
+  min_positive_keep_prob_mean: 0.55  # Prevents 0.20 collapse seen in Hermes SCORECARD

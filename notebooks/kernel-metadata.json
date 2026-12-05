@@ -1,0 +1,14 @@
+{
+  "id": "prathmeshtalhande/jev-llm-dual-t4-master-training",
+  "title": "Jev-LLM Dual-T4 Master Training",
+  "code_file": "01_kaggle_t4_jev_master.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": []
+}

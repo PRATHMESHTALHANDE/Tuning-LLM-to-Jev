@@ -1,0 +1,19 @@
+{
+  "stats": {
+    "raw": 1200,
+    "deduplicated": 1200,
+    "train_records": 960,
+    "val_records": 120,
+    "eval_records": 120,
+    "train_lineages": 192,
+    "val_lineages": 24,
+    "eval_lineages": 24
+  },
+  "eval_sha256": "de8b23bc95ff86a1fd7ee16f5402e09c1351b51892b04937775f8721ccceda1c",
+  "files": {
+    "sft": "data\\sft\\jev_sft_v1.jsonl",
+    "dpo": "data\\rl\\jev_dpo_v1.jsonl",
+    "grpo": "data\\rl\\jev_grpo_v1.jsonl",
+    "eval": "data\\evaluation\\jev_eval_v1.jsonl"
+  }
+}

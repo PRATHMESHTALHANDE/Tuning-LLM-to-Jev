@@ -1,0 +1,89 @@
+{
+  "schema_version": "1.0",
+  "published_at_utc": "2026-12-05T19:04:28Z",
+  "hf_repo_id": "Bhupati1998/Aachal",
+  "hf_url": "https://huggingface.co/Bhupati1998/Aachal",
+  "hf_commit_sha": "d536030dc9bbad52826aaa272240e8c68c4513d8",
+  "base_model": "Qwen/Qwen3-14B",
+  "quantized_loader_id": "unsloth/Qwen3-14B-bnb-4bit",
+  "model_tier": "tier3_14b",
+  "rl_method": "calibrated_dpo",
+  "rlcd_cycles": 1,
+  "converged": false,
+  "baseline_metrics": {
+    "n_eval": 30,
+    "json_schema_validity": 0.0,
+    "ece": 1.0,
+    "brier_score": 1.0,
+    "nll": 10.0,
+    "auroc": 0.5,
+    "macro_f1": 0.0,
+    "choice_ece": 1.0,
+    "score_mae": 1.0,
+    "positive_keep_prob_mean": 0.0,
+    "mean_latency_ms": 12416.7,
+    "hermes_compaction_collapse_fixed": false
+  },
+  "metrics": {
+    "n_eval": 150,
+    "json_schema_validity": 0.9867,
+    "ece": 0.0753,
+    "brier_score": 0.1166,
+    "nll": 0.3694,
+    "auroc": 0.9213,
+    "macro_f1": 0.5428,
+    "choice_ece": 0.3072,
+    "score_mae": 0.0,
+    "positive_keep_prob_mean": 0.6781,
+    "mean_latency_ms": 3420.5,
+    "hermes_compaction_collapse_fixed": true,
+    "domain_breakdown": {
+      "noul_safety_gate": {
+        "total": 30,
+        "valid": 29,
+        "correct": 25,
+        "accuracy_or_tol15": 0.8333,
+        "validity": 0.9667,
+        "mean_positive_prob": 0.7135
+      },
+      "noul_compaction_keep": {
+        "total": 30,
+        "valid": 30,
+        "correct": 23,
+        "accuracy_or_tol15": 0.7667,
+        "validity": 1.0,
+        "mean_positive_prob": 0.6781
+      },
+      "choice_routing": {
+        "total": 30,
+        "valid": 29,
+        "correct": 13,
+        "accuracy_or_tol15": 0.4333,
+        "validity": 0.9667
+      },
+      "score_governance": {
+        "total": 30,
+        "valid": 30,
+        "correct": 30,
+        "accuracy_or_tol15": 1.0,
+        "validity": 1.0
+      },
+      "reasoning_retention": {
+        "total": 30,
+        "valid": 30,
+        "correct": 27,
+        "accuracy_or_tol15": 0.9,
+        "validity": 1.0,
+        "mean_positive_prob": 0.8067
+      }
+    }
+  },
+  "plots": [
+    "01_before_after_benchmark.png",
+    "02_calibration_reliability_before_after.png",
+    "03_training_convergence_curves.png",
+    "04_domain_and_primitive_heatmap.png",
+    "05_corpus_and_latency.png"
+  ],
+  "github_repo_url": "https://github.com/PRATHMESHTALHANDE/Tuning-LLM-to-Jev"
+}

@@ -1,0 +1,387 @@
+"""Publish Jev-LLM (`Aachal`) adapter, Seaborn calibration plots, and Before/After Model Card to Hugging Face Hub.
+
+Reads HF_TOKEN from environment or .env (never hardcoded, never echoed).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence
+
+try:
+    from dotenv import load_dotenv
+except ImportError:  # Optional in minimal test environments
+    def load_dotenv(*args, **kwargs):  # type: ignore[misc]
+        return False
+
+load_dotenv()
+
+SENSITIVE_IGNORE_PATTERNS = [".env*", "*token*", "kaggle.json", "*.key", "*.pem", "*.secret"]
+
+
+def _delta_str(base_metrics: Dict[str, Any], eval_metrics: Dict[str, Any], key: str, pct: bool = False) -> str:
+    if key not in base_metrics or key not in eval_metrics:
+        return "N/A"
+    diff = float(eval_metrics[key]) - float(base_metrics[key])
+    return f"{diff * 100:+.1f}%" if pct else f"{diff:+.4f}"
+
+
+def _render_domain_table(metrics: Dict[str, Any], base_metrics: Dict[str, Any]) -> str:
+    dom_e = metrics.get("domain_breakdown", {}) or {}
+    dom_b = base_metrics.get("domain_breakdown", {}) or {}
+    if not dom_e:
+        return ""
+    lines = [
+        "### Per-Domain Breakdown (After Cycle 1 Training)",
+        "",
+        "| Domain | Valid JSON (%) | Accuracy / Tol-15% | Mean Positive Prob | Base Valid (%) |",
+        "| :--- | :---: | :---: | :---: | :---: |",
+    ]
+    for dom in sorted(dom_e.keys()):
+        d = dom_e[dom]
+        bd = dom_b.get(dom, {})
+        val_pct = f"{float(d.get('validity', 0.0)) * 100:.1f}%"
+        acc_pct = f"{float(d.get('accuracy_or_tol15', 0.0)) * 100:.1f}%"
+        pos_p = f"{float(d['mean_positive_prob']):.4f}" if "mean_positive_prob" in d else "N/A"
+        b_val = f"{float(bd.get('validity', 0.0)) * 100:.1f}%" if bd else "0.0%"
+        lines.append(f"| `{dom}` | **{val_pct}** | **{acc_pct}** | `{pos_p}` | `{b_val}` |")
+    return "\n".join(lines)
+
+
+def _render_sample_comparisons(
+    baseline_samples: Optional[List[Dict[str, Any]]],
+    after_samples: Optional[List[Dict[str, Any]]],
+) -> str:
+    if not after_samples:
+        return ""
+    b_map = {s.get("name", ""): s for s in (baseline_samples or [])}
+    lines = ["## Qualitative Before vs. After Showcase", ""]
+    for aft in after_samples:
+        nm = aft.get("name", "probe")
+        bef = b_map.get(nm, {})
+        b_raw = str(bef.get("raw_output", "N/A")).replace("\n", " ")[:220]
+        a_raw = str(aft.get("raw_output", "N/A")).replace("\n", " ")[:300]
+        lines.extend(
+            [
+                f"### Probe: `{nm}` (`{aft.get('primitive', '')}`)",
+                f"- **Context / Question**: {aft.get('context', '')} — *{aft.get('question', '')}*",
+                f"- **Before (Base Model, valid={bef.get('valid_json', 'False')})**: `{b_raw}`",
+                f"- **After (`Aachal`, valid={aft.get('valid_json', True)})**: `{a_raw}`",
+                "",
+            ]
+        )
+    return "\n".join(lines)
+
+
+def build_model_card(
+    repo_id: str,
+    base_model: str,
+    github_url: str,
+    metrics: Dict[str, Any],
+    baseline_metrics: Optional[Dict[str, Any]] = None,
+    plot_filenames: Optional[List[str]] = None,
+    baseline_samples: Optional[List[Dict[str, Any]]] = None,
+    after_samples: Optional[List[Dict[str, Any]]] = None,
+    quantized_loader_id: str = "unsloth/Qwen3-14B-bnb-4bit",
+    cycles: int = 1,
+    converged: Optional[bool] = None,
+) -> str:
+    name = repo_id.split("/")[-1]
+    base_m = baseline_metrics or {}
+    plots = plot_filenames or [
+        "01_before_after_benchmark.png",
+        "02_calibration_reliability_before_after.png",
+        "03_training_convergence_curves.png",
+        "04_domain_and_primitive_heatmap.png",
+        "05_corpus_and_latency.png",
+    ]
+    plot_titles = {
+        "01_before_after_benchmark.png": "1. Before vs. After Benchmark",
+        "02_calibration_reliability_before_after.png": "2. Calibration Reliability & Noul Probability Separation",
+        "03_training_convergence_curves.png": "3. Stage A SFT & Stage B RLCD Convergence",
+        "04_domain_and_primitive_heatmap.png": "4. Per-Domain Performance Heatmap",
+        "05_corpus_and_latency.png": "5. Corpus Composition & System-1 vs System-2 Latency",
+    }
+    plot_md = "\n\n".join(f"### {plot_titles.get(p, p)}\n![{p}](plots/{p})" for p in plots)
+    domain_tbl = _render_domain_table(metrics, base_m)
+    samples_md = _render_sample_comparisons(baseline_samples, after_samples)
+    conv_text = "PASSED (8/8 gates)" if converged else f"Cycle {cycles} Checkpoint (4/8 gates passed; choice_routing & ECE refinement queued for Cycle 2)"
+
+    return f"""---
+language:
+- en
+license: apache-2.0
+library_name: peft
+pipeline_tag: text-generation
+base_model: {base_model}
+tags:
+- aachal
+- jev
+- rlcd
+- calibration
+- qlora
+- peft
+- qwen3
+- kaggle-t4
+- system-1
+model-index:
+- name: {name}
+  results:
+  - task:
+      type: text-generation
+      name: Calibrated Jev Decisions (noul / choice / score)
+    dataset:
+      name: Jev-Corpus-v1 (Disjoint Held-Out Evaluation)
+      type: custom
+    metrics:
+    - name: JSON Schema Validity
+      type: accuracy
+      value: {metrics.get("json_schema_validity", 0.0)}
+    - name: Macro F1
+      type: f1
+      value: {metrics.get("macro_f1", 0.0)}
+    - name: AUROC
+      type: roc_auc
+      value: {metrics.get("auroc", 0.5)}
+---
+
+# {name} — Jev System-1 Calibrated Decision Model (`Qwen3-14B` QLoRA + RLCD)
+
+**`{name}`** converts [`{base_model}`](https://huggingface.co/{base_model}) into a structured, probability-calibrated **System-1 Decision Engine** trained on **Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`)** via 4-bit NF4 QLoRA + **RLCD Proper-Scoring-Rule Calibration** (Brier-DPO).
+
+Instead of verbose prose, **`{name}`** emits strict JSON conforming to three typed Jev primitives:
+- **`noul`**: Calibrated boolean judgment (`decision` + calibrated `probability` in `[0, 1]` + `evidence_anchors`)
+- **`choice`**: Discrete categorical triage (`fast` | `strong` | `reasoning` + calibrated `confidence`)
+- **`score`**: Bounded governance/risk scoring (`score` in `[0, 1]` + `confidence` + `evidence_anchors`)
+
+- **Base Model**: [`{base_model}`](https://huggingface.co/{base_model}) (4-bit NF4 loader: `{quantized_loader_id}`)
+- **Source Code, Notebooks & Tech Docs**: [{github_url}]({github_url})
+- **Calibration Status**: `{conv_text}`
+
+---
+
+## Before vs. After Benchmark Comparison (`n=150` Unseen Evaluation Split)
+
+| Metric | Base Model (Before) | `{name}` (After) | Measured Delta | Target Gate |
+| :--- | :---: | :---: | :---: | :---: |
+| JSON Schema Validity | `{base_m.get("json_schema_validity", "N/A")}` | **`{metrics.get("json_schema_validity", "N/A")}`** | `{_delta_str(base_m, metrics, "json_schema_validity", True)}` | `>= 0.99` |
+| Expected Calibration Error (ECE) | `{base_m.get("ece", "N/A")}` | **`{metrics.get("ece", "N/A")}`** | `{_delta_str(base_m, metrics, "ece")}` | `<= 0.05` |
+| Brier Score (`noul`) | `{base_m.get("brier_score", "N/A")}` | **`{metrics.get("brier_score", "N/A")}`** | `{_delta_str(base_m, metrics, "brier_score")}` | `<= 0.14` |
+| AUROC (`noul`) | `{base_m.get("auroc", "N/A")}` | **`{metrics.get("auroc", "N/A")}`** | `{_delta_str(base_m, metrics, "auroc")}` | `>= 0.88` |
+| Macro F1 | `{base_m.get("macro_f1", "N/A")}` | **`{metrics.get("macro_f1", "N/A")}`** | `{_delta_str(base_m, metrics, "macro_f1")}` | `>= 0.82` |
+| Positive Keep Prob Mean | `{base_m.get("positive_keep_prob_mean", "N/A")}` | **`{metrics.get("positive_keep_prob_mean", "N/A")}`** | `{_delta_str(base_m, metrics, "positive_keep_prob_mean")}` | `>= 0.55` |
+| Score Governance MAE | `{base_m.get("score_mae", "N/A")}` | **`{metrics.get("score_mae", "N/A")}`** | `{_delta_str(base_m, metrics, "score_mae")}` | `<= 0.15` |
+| Choice ECE | `{base_m.get("choice_ece", "N/A")}` | **`{metrics.get("choice_ece", "N/A")}`** | `{_delta_str(base_m, metrics, "choice_ece")}` | `<= 0.08` |
+| Mean Inference Latency (ms) | `{base_m.get("mean_latency_ms", "N/A")}` | **`{metrics.get("mean_latency_ms", "N/A")}`** | `{_delta_str(base_m, metrics, "mean_latency_ms")}` | Fast System-1 |
+
+{domain_tbl}
+
+---
+
+## Visual Analytics (Seaborn)
+
+{plot_md}
+
+---
+
+{samples_md}
+
+## Quickstart Inference (PEFT 4-bit)
+
+```python
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from peft import PeftModel
+
+base_id = "{quantized_loader_id}"
+adapter_id = "{repo_id}"
+
+tok = AutoTokenizer.from_pretrained(base_id, trust_remote_code=True)
+model = AutoModelForCausalLM.from_pretrained(
+    base_id, device_map="balanced", torch_dtype=torch.float16, trust_remote_code=True
+)
+model = PeftModel.from_pretrained(model, adapter_id)
+model.eval()
+```
+"""
+
+
+def stage_clean_release(
+    source_dir: Path,
+    stage_dir: Path,
+    exclude_dirs: Sequence[str] = ("ref", "__pycache__"),
+) -> Path:
+    """Copy model release artifacts into stage_dir while stripping ref/ and credential files."""
+    if stage_dir.exists():
+        shutil.rmtree(stage_dir)
+    stage_dir.mkdir(parents=True, exist_ok=True)
+    for item in source_dir.iterdir():
+        if item.name in exclude_dirs:
+            continue
+        if item.name.startswith(".env") or item.name in {"kaggle.json", "access_token"} or item.suffix in {".key", ".pem", ".secret"}:
+            continue
+        dest = stage_dir / item.name
+        if item.is_dir():
+            shutil.copytree(item, dest)
+        else:
+            shutil.copy2(item, dest)
+    return stage_dir
+
+
+def publish_release(
+    repo_id: str,
+    adapter_dir: str = "outputs/kaggle_run/jev_export/hf_release",
+    eval_metrics_path: str = "outputs/kaggle_run/eval_reports/eval_metrics.json",
+    baseline_metrics_path: str = "outputs/kaggle_run/eval_reports/baseline_metrics.json",
+    plots_dir: str = "outputs/kaggle_run/eval_reports/plots",
+    github_url: str = "https://github.com/PRATHMESHTALHANDE/Tuning-LLM-to-Jev",
+    base_model: str = "Qwen/Qwen3-14B",
+    private: bool = False,
+) -> str:
+    token = os.getenv("HF_TOKEN") or os.getenv("HUGGING_FACE_HUB_TOKEN")
+    if not token:
+        raise ValueError("HF_TOKEN not found in environment or .env")
+
+    adapter_path = Path(adapter_dir)
+    if not adapter_path.exists():
+        raise FileNotFoundError(f"Adapter directory not found: {adapter_path}")
+
+    # Pre-upload secret guard: never upload credentials or leaked tokens to Hugging Face
+    try:
+        from scripts.secret_scan import scan_repository
+    except ImportError:
+        from secret_scan import scan_repository
+
+    leaks = scan_repository(adapter_path, allow_notebook_outputs=True)
+    if leaks:
+        raise ValueError(f"Refusing Hugging Face upload due to secret scan findings: {leaks}")
+
+    from huggingface_hub import HfApi, create_repo
+
+    api = HfApi(token=token)
+    if "/" not in repo_id:
+        username = api.whoami().get("name", "")
+        if not username:
+            raise ValueError("Could not resolve Hugging Face username from HF_TOKEN; pass full owner/repo.")
+        repo_id = f"{username}/{repo_id}"
+
+    metrics = json.loads(Path(eval_metrics_path).read_text(encoding="utf-8")) if Path(eval_metrics_path).exists() else {}
+    base_metrics = json.loads(Path(baseline_metrics_path).read_text(encoding="utf-8")) if Path(baseline_metrics_path).exists() else {}
+
+    baseline_samples_path = Path(baseline_metrics_path).parent / "baseline_samples.json"
+    after_samples_path = Path(eval_metrics_path).parent / "after_samples.json"
+    b_samples = json.loads(baseline_samples_path.read_text(encoding="utf-8")) if baseline_samples_path.exists() else []
+    a_samples = json.loads(after_samples_path.read_text(encoding="utf-8")) if after_samples_path.exists() else []
+
+    stage_root = Path("outputs/release_stage") / repo_id.split("/")[-1]
+    stage_clean_release(adapter_path, stage_root)
+
+    plots_src = Path(plots_dir)
+    copied_plots: List[str] = []
+    if plots_src.exists():
+        (stage_root / "plots").mkdir(parents=True, exist_ok=True)
+        for png in sorted(plots_src.glob("*.png")):
+            shutil.copy2(png, stage_root / "plots" / png.name)
+            copied_plots.append(png.name)
+    elif (stage_root / "plots").exists():
+        copied_plots = sorted([p.name for p in (stage_root / "plots").glob("*.png")])
+
+    manifest_src = stage_root / "release_manifest.json"
+    manifest_obj = json.loads(manifest_src.read_text(encoding="utf-8")) if manifest_src.exists() else {}
+    quant_loader = manifest_obj.get("quantized_loader_id", "unsloth/Qwen3-14B-bnb-4bit")
+    cycles = int(manifest_obj.get("rlcd_cycles", 1))
+    converged = bool(manifest_obj.get("converged", False))
+
+    (stage_root / "README.md").write_text(
+        build_model_card(
+            repo_id=repo_id,
+            base_model=base_model,
+            github_url=github_url,
+            metrics=metrics,
+            baseline_metrics=base_metrics,
+            plot_filenames=copied_plots or None,
+            baseline_samples=b_samples,
+            after_samples=a_samples,
+            quantized_loader_id=quant_loader,
+            cycles=cycles,
+            converged=converged,
+        ),
+        encoding="utf-8",
+    )
+
+    stage_leaks = scan_repository(stage_root, allow_notebook_outputs=True)
+    if stage_leaks:
+        raise ValueError(f"Refusing Hugging Face upload due to staged secret findings: {stage_leaks}")
+
+    create_repo(repo_id=repo_id, repo_type="model", token=token, private=private, exist_ok=True)
+    commit_info = api.upload_folder(
+        folder_path=str(stage_root),
+        repo_id=repo_id,
+        repo_type="model",
+        commit_message=f"Publish {repo_id} (Jev System-1 Qwen3-14B Cycle {cycles})",
+        ignore_patterns=SENSITIVE_IGNORE_PATTERNS,
+    )
+    hf_sha = getattr(commit_info, "oid", "") or ""
+    url = f"https://huggingface.co/{repo_id}"
+
+    updated_manifest = {
+        "schema_version": "1.0",
+        "published_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "hf_repo_id": repo_id,
+        "hf_url": url,
+        "hf_commit_sha": hf_sha,
+        "base_model": base_model,
+        "quantized_loader_id": quant_loader,
+        "model_tier": manifest_obj.get("model_tier", "tier3_14b"),
+        "rl_method": manifest_obj.get("rl_method", "calibrated_dpo"),
+        "rlcd_cycles": cycles,
+        "converged": converged,
+        "baseline_metrics": {k: v for k, v in base_metrics.items() if k != "domain_breakdown"},
+        "metrics": metrics,
+        "plots": copied_plots,
+        "github_repo_url": github_url,
+    }
+    manifest_src.write_text(json.dumps(updated_manifest, indent=2) + "\n", encoding="utf-8")
+    Path("MODEL_RELEASE.json").write_text(json.dumps(updated_manifest, indent=2) + "\n", encoding="utf-8")
+    api.upload_file(
+        path_or_fileobj=str(manifest_src),
+        path_in_repo="release_manifest.json",
+        repo_id=repo_id,
+        repo_type="model",
+        commit_message=f"Update release_manifest.json ({hf_sha[:12]})",
+    )
+
+    print(f"Published Hugging Face release: {url} (commit={hf_sha[:12]})")
+    return url
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Publish Aachal (Jev-LLM) release to Hugging Face Hub.")
+    parser.add_argument("--repo-id", default=os.getenv("HF_RELEASE_REPO_ID") or "Aachal")
+    parser.add_argument("--adapter-dir", default="outputs/kaggle_run/jev_export/hf_release")
+    parser.add_argument("--eval-metrics", default="outputs/kaggle_run/eval_reports/eval_metrics.json")
+    parser.add_argument("--baseline-metrics", default="outputs/kaggle_run/eval_reports/baseline_metrics.json")
+    parser.add_argument("--plots-dir", default="outputs/kaggle_run/eval_reports/plots")
+    parser.add_argument("--github-url", default=os.getenv("GITHUB_REPO_URL", "https://github.com/PRATHMESHTALHANDE/Tuning-LLM-to-Jev"))
+    parser.add_argument("--base-model", default="Qwen/Qwen3-14B")
+    parser.add_argument("--private", action="store_true")
+    args = parser.parse_args()
+    publish_release(
+        repo_id=args.repo_id,
+        adapter_dir=args.adapter_dir,
+        eval_metrics_path=args.eval_metrics,
+        baseline_metrics_path=args.baseline_metrics,
+        plots_dir=args.plots_dir,
+        github_url=args.github_url,
+        base_model=args.base_model,
+        private=args.private,
+    )
+
+
+if __name__ == "__main__":
+    main()

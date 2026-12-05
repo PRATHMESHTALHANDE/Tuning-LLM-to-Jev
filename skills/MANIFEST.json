@@ -1,0 +1,40 @@
+{
+  "version": "1.0",
+  "custom_skills": [
+    "kaggle-dual-t4-training",
+    "jev-decision-tuning",
+    "egm-workflow"
+  ],
+  "upstream_sources": [
+    {
+      "name": "googleworkspace-cli",
+      "repo": "https://github.com/googleworkspace/cli.git",
+      "sparse_path": "skills",
+      "description": "95 Google Workspace skills (gws-*, persona-*, recipe-*)"
+    },
+    {
+      "name": "google-skills",
+      "repo": "https://github.com/google/skills.git",
+      "sparse_path": "skills",
+      "description": "222 official Google Cloud, Developer, Analytics, and Platform skills"
+    },
+    {
+      "name": "anthropics-skills",
+      "repo": "https://github.com/anthropics/skills.git",
+      "sparse_path": "skills",
+      "description": "19 official document & workflow skills (docx, pdf, pptx, xlsx, mcp-builder, skill-creator)"
+    },
+    {
+      "name": "rmyndharis-antigravity-skills",
+      "repo": "https://github.com/rmyndharis/antigravity-skills.git",
+      "sparse_path": "skills",
+      "description": "307 curated Antigravity coding, architecture, AI, security, and ops skills"
+    },
+    {
+      "name": "omer-metin-skills-for-antigravity",
+      "repo": "https://github.com/omer-metin/skills-for-antigravity.git",
+      "sparse_path": "skills",
+      "description": "449 additional Antigravity skills (llm-fine-tuning, reinforcement-learning, synthetic-data, etc.)"
+    }
+  ]
+}

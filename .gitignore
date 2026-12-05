@@ -1,0 +1,66 @@
+# Python / Jupyter
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+kaggle.json
+access_token
+.kaggle/
+*.token
+*.secret
+*.pem
+*.key
+
+# Local Scratch & Kaggle Working Artifacts
+kaggle_local_working/
+kaggle_local_tmp/
+release_tmp/
+outputs/kaggle_run/
+outputs/release_stage/
+outputs/evaluation/
+
+# Large Data, Models & Checkpoints
+data/raw/
+data/interim/
+data/processed/
+data/sft/*.jsonl
+data/rl/*.jsonl
+models/base/
+models/adapters/
+models/gguf/
+outputs/checkpoints/
+outputs/logs/
+outputs/*.db
+mlruns/
+wandb/
+*.safetensors
+*.bin
+*.gguf
+*.pt
+*.pth
+
+# Third-party skills (reproducible locally via: python scripts/sync_skills.py)
+skills/*
+!skills/MANIFEST.json
+!skills/kaggle-dual-t4-training/
+!skills/jev-decision-tuning/
+!skills/egm-workflow/
+
+# OS
+.DS_Store
+Thumbs.db

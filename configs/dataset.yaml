@@ -1,0 +1,26 @@
+# Multi-Task Jev Dataset & Zero-Leakage Split Configuration
+dataset:
+  version: "jev-corpus-v1"
+  sft_output_path: "data/sft/jev_sft_v1.jsonl"
+  dpo_output_path: "data/rl/jev_dpo_v1.jsonl"
+  grpo_output_path: "data/rl/jev_grpo_v1.jsonl"
+  eval_output_path: "data/evaluation/jev_eval_v1.jsonl"
+  seed: 42
+  split_ratios:
+    train: 0.80
+    val: 0.10
+    eval: 0.10
+  group_by_field: "lineage_id"  # Prevents session/document leakage across splits
+  deduplicate_sha256: true
+
+task_weights:
+  noul_safety_gate: 0.25       # jev-judge style pre-tool & exfiltration gating
+  noul_compaction_keep: 0.25   # jev_arm style long-trace keep/drop (anti-collapse)
+  choice_routing: 0.20         # model/effort/skill routing & error triage
+  score_governance: 0.15       # jev-curator grounding & blast-radius scoring
+  reasoning_retention: 0.15    # calibrated factual QA & code verification
+
+prompting:
+  system_one_prefix: "/no_think"
+  system_two_prefix: "/think"
+  default_mode: "system_one"

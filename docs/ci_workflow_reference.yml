@@ -1,0 +1,29 @@
+name: Jev-LLM CI & Secret Scan
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install lightweight test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest pydantic pyyaml numpy scipy pandas matplotlib seaborn requests python-dotenv huggingface-hub
+
+      - name: Secret Hygiene & Notebook Output Scan
+        run: python scripts/secret_scan.py
+
+      - name: Run Unit, Schema, Leakage & Notebook Tests
+        run: python -m pytest tests/ -v
