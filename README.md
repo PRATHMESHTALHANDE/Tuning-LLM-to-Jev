@@ -11,7 +11,7 @@ Turn an open-weights LLM on **free Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`)** i
 [![Base Model](https://img.shields.io/badge/Base-Qwen/Qwen3--14B-blue.svg)](https://huggingface.co/Qwen/Qwen3-14B)
 
 - **Released Model (`Aachal`)**: [Bhupati1998/Aachal](https://huggingface.co/Bhupati1998/Aachal)
-- **Hugging Face Revision**: `8d3c9a0172d8` | **Status**: `CYCLE_1_PUBLISHED (4/8 Gates Passed)`
+- **Hugging Face Revision**: `cc4413d46382` | **Status**: `CYCLE_1_PUBLISHED (4/8 Gates Passed)`
 - **Base Model**: `Qwen/Qwen3-14B` (`tier3_14b` via `calibrated_dpo`)
 
 ### Before vs. After Jev Conversion (`n=150` Held-Out Unseen Samples)
@@ -58,6 +58,24 @@ Turn an open-weights LLM on **free Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`)** i
 
 - **What it shows**: **Left (Corpus Composition)** verifies uniform domain balance (`480` samples × `5` domains = `2,400` training records, disjoint by `lineage_id`). **Right (Latency Boxplots)** shows per-decision Dual-T4 latency for `system_one` and `system_two` clustered near `~3.0s-3.5s` (`mean = 3,420.5 ms` vs. `12,416.7 ms` baseline).
 - **Why it matters**: Balanced training domains avoid majority-task bias, while the **3.6x latency speedup** proves compact System-1 JSON generation is fast enough for inline agent tool-gating and memory compaction on dual-T4 hardware.
+
+### Ecosystem Comparison: `Aachal` vs. Available `Jev` & `Laya` Models
+
+> **Benchmark Caveat**: `Aachal` metrics were measured on `n=150` unseen `Jev-Corpus-v1` prompts, while `TypeSafe Jev 1.13` and `Convai Innovations Laya` metrics come from public `LocalLLaMA/typed-decisions` benchmarks (`400` cases / `2,000` decisions).
+
+| Dimension | **`Aachal` (`14B` QLoRA)** | **TypeSafe `Jev` (`1.13` / `1.14`)** | **`Laya` (`laya-typed-decisions` `421M`)** |
+| :--- | :--- | :--- | :--- |
+| **Architecture** | `14B` autoregressive QLoRA + RLCD | Proprietary non-autoregressive API | `421M` ModernBERT encoder (`322M` multilingual) |
+| **Accuracy (Respective Splits)** | `100%` score, `90%` retention, `83.3%` safety, `76.7%` compaction, **`43.3%` choice** | `72.7%` *(typed-decisions)* | **`72.7%-76.6%`** *(typed-decisions)* |
+| **Brier / Raw ECE** | Brier `0.1166` / **ECE `0.0753`** | Brier `0.148` / ECE `0.144` | **Brier `0.062-0.069`** / ECE `0.213` raw (`~0.081` temp-scaled) |
+| **Schema & Latency** | `98.67%` valid / `3,420.5 ms` | **100% schema** / `70-500 ms` | **100% schema** / **`~33-45 ms`** (**~100x faster**) |
+| **Context & Cost** | `Qwen3-14B` (`$0`, self-hosted) | **`64K-262K`** (`$0.042/1M` input) | `512-1,024` tokens (`8K` multilingual; `$0` local) |
+| **Auditability (`Anchors`)** | **Emits `evidence_anchors` + `rationale`** | Scores/choices only | Scores/choices only |
+
+**Which one is better?**
+- **Speed & short-payload triage (`<= 1K` tokens)**: **`convaiinnovations/laya-typed-decisions`** (`~33 ms`, strong fine-tuned Brier `0.062`, needs temperature scaling).
+- **Zero-shot breadth & massive context (`64K-262K`)**: **`TypeSafe Jev 1.14`** (no training needed, `100%` non-autoregressive schema guarantee, paid external API).
+- **Private, auditable decisions (`evidence_anchors`) & low raw ECE**: **`Aachal`** wins on safety/compaction/scoring explainability and zero API cost, while Cycle 2 targets `choice_routing` (`43.3%`). See [docs/EVALUATION_SHOWCASE.md](docs/EVALUATION_SHOWCASE.md#6-ecosystem-comparison-aachal-vs-available-jev--laya-models) for the full breakdown.
 <!-- HF_RELEASE_END -->
 
 ---

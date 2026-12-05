@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "published_at_utc": "2026-12-05T19:21:38Z",
+  "published_at_utc": "2026-12-05T19:46:22Z",
   "hf_repo_id": "Bhupati1998/Aachal",
   "hf_url": "https://huggingface.co/Bhupati1998/Aachal",
-  "hf_commit_sha": "8d3c9a0172d8cdef254947b691a96771d1db882c",
+  "hf_commit_sha": "cc4413d463829f570f3afa61bfb3f04c359faf03",
   "base_model": "Qwen/Qwen3-14B",
   "quantized_loader_id": "unsloth/Qwen3-14B-bnb-4bit",
   "model_tier": "tier3_14b",
