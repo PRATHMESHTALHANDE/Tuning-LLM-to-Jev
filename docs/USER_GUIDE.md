@@ -1,6 +1,6 @@
-# User Understanding Guide: Tuning an Open-Weights LLM into **`Aachal` (Jev System-1)**
+# User Understanding Guide: Tuning an Open-Weights `14B` LLM into **`Aachal-System-1-decision-model-14B`**
 
-Welcome! This guide explains **what you built, why each design choice exists, how to read your evaluation charts, and how to run or extend `Aachal`** in plain, practical modules.
+Welcome! This guide explains **what you built, why each design choice exists, how to read your evaluation charts, and how to run or extend `Aachal-System-1-decision-model-14B` (`14B` parameters)** in plain, practical modules.
 
 ---
 
@@ -45,7 +45,7 @@ Zero-shot base models frequently guess field names (`"action": "block"`, missing
 
 ---
 
-## Module 3 — How to Use **`Aachal`** in Code
+## Module 3 — How to Use **`Aachal-System-1-decision-model-14B`** in Code
 
 ### A. Python Inference (`transformers` + `peft`)
 ```python
@@ -54,7 +54,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import PeftModel
 
 base_id = "unsloth/Qwen3-14B-bnb-4bit"
-adapter_id = "<your-hf-username>/Aachal"
+adapter_id = "Bhupati1998/Aachal-System-1-decision-model-14B"
 
 tok = AutoTokenizer.from_pretrained(base_id, trust_remote_code=True)
 model = AutoModelForCausalLM.from_pretrained(

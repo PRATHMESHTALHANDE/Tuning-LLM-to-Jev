@@ -90,6 +90,7 @@ def _render_github_plot_guides(
     m: Dict[str, Any],
     bm: Dict[str, Any],
     cycles: int = 1,
+    model_name: str = "Aachal-System-1-decision-model-14B",
 ) -> List[str]:
     """Render each Seaborn plot in GitHub README.md with detailed 'What It Shows' & 'Why It Matters' guides."""
     def _pct(d: Dict[str, Any], key: str, default: str = "pending") -> str:
@@ -125,7 +126,7 @@ def _render_github_plot_guides(
             "1. Before vs. After Benchmark",
             [
                 (
-                    f"**What it shows**: Side-by-side comparison across 5 core System-1 percentages on unseen prompts (`Base Model (Before)` vs. `Aachal (After, Cycle {cycles})`). "
+                    f"**What it shows**: Side-by-side comparison across 5 core System-1 percentages on unseen prompts (`Base Model (Before)` vs. `{model_name} (After, Cycle {cycles})`). "
                     f"JSON Schema Validity rises from `{valid_before}` to **`{valid_after}`**, Noul AUROC improves from `{auroc_before}` (random guessing) to **`{auroc_after}`**, "
                     f"Positive Keep Prob Mean reaches **`{keep_after}`**, Calibration (`1 - ECE`) hits **`{cal_after}`**, and Macro F1 rises to **`{f1_after}`**. "
                     f"*(Visual note: the top-right legend slightly overlaps the `{cal_after}` label on the final bar, and baseline probes stopped at `n=30` after `30/30` untuned outputs failed strict schema validation.)*"
@@ -147,7 +148,7 @@ def _render_github_plot_guides(
                 ),
                 (
                     "**Why it matters**: Agents rely on predicted probabilities to trigger safety blocks or prune memory. "
-                    "If a model outputs `p = 0.90` when it is wrong half the time, downstream logic silently breaks. These two panels prove **`Aachal`** cleanly separates true positives from negatives and expresses honest, well-ranked probabilities."
+                    f"**Why it matters**: Agents rely on predicted probabilities to trigger safety blocks or prune memory. If a model outputs `p = 0.90` when it is wrong half the time, downstream logic silently breaks. These two panels prove **`{model_name}`** cleanly separates true positives from negatives and expresses honest, well-ranked probabilities."
                 ),
             ],
         ),
@@ -170,11 +171,11 @@ def _render_github_plot_guides(
             [
                 (
                     f"**What it shows**: Granular matrix across all 5 evaluation domains (`30` unseen prompts each) for `Accuracy (%)`, `JSON Valid (%)`, and `Pos Prob (%)` (blank where binary `noul` probability does not apply or baseline valid count was `0`). "
-                    f"**`Aachal`** hits `100.0%` on `score_governance` (`MAE = {score_mae_num}`), `90.0%` on `reasoning_retention`, `83.3%` on `noul_safety_gate`, and `76.7%` on `noul_compaction_keep`, while `choice_routing` scores `43.3%` (`choice_ece = {choice_ece_num}`)."
+                    f"**`{model_name}`** hits `100.0%` on `score_governance` (`MAE = {score_mae_num}`), `90.0%` on `reasoning_retention`, `83.3%` on `noul_safety_gate`, and `76.7%` on `noul_compaction_keep`, while `choice_routing` scores `43.3%` (`choice_ece = {choice_ece_num}`)."
                 ),
                 (
                     "**Why it matters**: Prevents aggregate scores from masking domain weaknesses. "
-                    "It tells engineers exactly where **`Aachal`** can be deployed safely today (safety gates, compaction, governance scoring) and isolates multi-class `choice_routing` as the exact focus for Cycle 2."
+                    f"It tells engineers exactly where **`{model_name}`** can be deployed safely today (safety gates, compaction, governance scoring) and isolates multi-class `choice_routing` as the exact focus for Cycle 2."
                 ),
             ],
         ),
@@ -219,6 +220,7 @@ def _render_github_plot_guides(
 
 def render_release_block(manifest: Dict[str, Any], assets_dir: Path = Path("docs/assets/plots")) -> str:
     hf_repo = manifest.get("hf_repo_id", "TBD") or "TBD"
+    model_name = hf_repo.split("/")[-1] if hf_repo and hf_repo != "TBD" else "Aachal-System-1-decision-model-14B"
     hf_url = manifest.get("hf_url") or (f"https://huggingface.co/{hf_repo}" if hf_repo != "TBD" else "#")
     base_model = manifest.get("base_model", "Qwen/Qwen3-14B")
     commit_sha = manifest.get("hf_commit_sha", "")[:12] or "pending"
@@ -238,13 +240,13 @@ def render_release_block(manifest: Dict[str, Any], assets_dir: Path = Path("docs
         f"[![Hugging Face Model](https://img.shields.io/badge/HuggingFace-{hf_repo.replace('-', '--')}-yellow.svg)]({hf_url})",
         f"[![Base Model](https://img.shields.io/badge/Base-{base_model.replace('-', '--')}-blue.svg)](https://huggingface.co/{base_model})",
         "",
-        f"- **Released Model (`Aachal`)**: [{hf_repo}]({hf_url})",
+        f"- **Released Model (`{model_name}`)**: [{hf_repo}]({hf_url})",
         f"- **Hugging Face Revision**: `{commit_sha}` | **Status**: `{status_badge}`",
-        f"- **Base Model**: `{base_model}` (`{manifest.get('model_tier', 'tier3_14b')}` via `{manifest.get('rl_method', 'calibrated_dpo')}`)",
+        f"- **Base Model**: `{base_model}` (`14B` parameters, `{manifest.get('model_tier', 'tier3_14b')}` via `{manifest.get('rl_method', 'calibrated_dpo')}`)",
         "",
         "### Before vs. After Jev Conversion (`n=150` Held-Out Unseen Samples)",
         "",
-        "| Metric | Base Model (Before) | `Aachal` (After) | Measured Delta | Target Gate |",
+        f"| Metric | Base Model (Before) | `{model_name}` (After) | Measured Delta | Target Gate |",
         "| :--- | :---: | :---: | :---: | :---: |",
         f"| JSON Schema Validity | `{bm.get('json_schema_validity', 'pending')}` | **`{m.get('json_schema_validity', 'pending')}`** | {_fmt_delta(bm, m, 'json_schema_validity', True)} | `>= 0.99` |",
         f"| Expected Calibration Error (ECE) | `{bm.get('ece', 'pending')}` | **`{m.get('ece', 'pending')}`** | {_fmt_delta(bm, m, 'ece')} | `<= 0.05` |",
@@ -259,7 +261,7 @@ def render_release_block(manifest: Dict[str, Any], assets_dir: Path = Path("docs
     local_plots = [p for p in (manifest.get("plots") or DEFAULT_PLOTS) if (assets_dir / p).exists()]
     if local_plots:
         lines.extend(["", "### Seaborn Visual Analytics & Interpretation Guide (Before vs. After)"])
-        lines.extend(_render_github_plot_guides(local_plots, m=m, bm=bm, cycles=cycles))
+        lines.extend(_render_github_plot_guides(local_plots, m=m, bm=bm, cycles=cycles, model_name=model_name))
 
     ece_val = m.get("ece")
     brier_val = m.get("brier_score")
@@ -273,11 +275,11 @@ def render_release_block(manifest: Dict[str, Any], assets_dir: Path = Path("docs
     lines.extend(
         [
             "",
-            "### Ecosystem Comparison: `Aachal` vs. Available `Jev` & `Laya` Models",
+            f"### Ecosystem Comparison: `{model_name}` vs. Available `Jev` & `Laya` Models",
             "",
-            "> **Benchmark Caveat**: `Aachal` metrics were measured on `n=150` unseen `Jev-Corpus-v1` prompts, while `TypeSafe Jev 1.13` and `Convai Innovations Laya` metrics come from public `LocalLLaMA/typed-decisions` benchmarks (`400` cases / `2,000` decisions).",
+            f"> **Benchmark Caveat**: `{model_name}` metrics were measured on `n=150` unseen `Jev-Corpus-v1` prompts, while `TypeSafe Jev 1.13` and `Convai Innovations Laya` metrics come from public `LocalLLaMA/typed-decisions` benchmarks (`400` cases / `2,000` decisions).",
             "",
-            "| Dimension | **`Aachal` (`14B` QLoRA)** | **TypeSafe `Jev` (`1.13` / `1.14`)** | **`Laya` (`laya-typed-decisions` `421M`)** |",
+            f"| Dimension | **`{model_name}` (`14B` QLoRA)** | **TypeSafe `Jev` (`1.13` / `1.14`)** | **`Laya` (`laya-typed-decisions` `421M`)** |",
             "| :--- | :--- | :--- | :--- |",
             "| **Architecture** | `14B` autoregressive QLoRA + RLCD | Proprietary non-autoregressive API | `421M` ModernBERT encoder (`322M` multilingual) |",
             "| **Accuracy (Respective Splits)** | `100%` score, `90%` retention, `83.3%` safety, `76.7%` compaction, **`43.3%` choice** | `72.7%` *(typed-decisions)* | **`72.7%-76.6%`** *(typed-decisions)* |",
@@ -289,7 +291,7 @@ def render_release_block(manifest: Dict[str, Any], assets_dir: Path = Path("docs
             "**Which one is better?**",
             "- **Speed & short-payload triage (`<= 1K` tokens)**: **`convaiinnovations/laya-typed-decisions`** (`~33 ms`, strong fine-tuned Brier `0.062`, needs temperature scaling).",
             "- **Zero-shot breadth & massive context (`64K-262K`)**: **`TypeSafe Jev 1.14`** (no training needed, `100%` non-autoregressive schema guarantee, paid external API).",
-            "- **Private, auditable decisions (`evidence_anchors`) & low raw ECE**: **`Aachal`** wins on safety/compaction/scoring explainability and zero API cost, while Cycle 2 targets `choice_routing` (`43.3%`). See [docs/EVALUATION_SHOWCASE.md](docs/EVALUATION_SHOWCASE.md#6-ecosystem-comparison-aachal-vs-available-jev--laya-models) for the full breakdown.",
+            f"- **Private, auditable decisions (`evidence_anchors`) & low raw ECE**: **`{model_name}`** wins on safety/compaction/scoring explainability and zero API cost, while Cycle 2 targets `choice_routing` (`43.3%`). See [docs/EVALUATION_SHOWCASE.md](docs/EVALUATION_SHOWCASE.md#6-ecosystem-comparison-aachal-system-1-decision-model-14b-vs-available-jev--laya-models) for the full breakdown.",
         ]
     )
 
@@ -314,7 +316,7 @@ def update_readme_release_section(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Update GitHub repo with HF release visuals & cut release.")
-    parser.add_argument("--hf-repo", help="Public HF model repo ID, e.g. user/Aachal")
+    parser.add_argument("--hf-repo", help="Public HF model repo ID, e.g. user/Aachal-System-1-decision-model-14B")
     parser.add_argument("--manifest-file", default="MODEL_RELEASE.json")
     parser.add_argument("--local-eval-dir", default="", help="Optional local eval_reports dir for offline asset sync")
     parser.add_argument("--tag", default="", help="Optional GitHub release tag e.g. v1.0.0")
@@ -360,12 +362,12 @@ def main() -> int:
         subprocess.run(["git", "push", "origin", "HEAD"], check=True)
         if args.tag:
             notes = (
-                f"Hugging Face Model Release (`Aachal`): {clean_manifest.get('hf_url')}\n\n"
+                f"Hugging Face Model Release (`{clean_manifest.get('hf_repo_id', 'Aachal-System-1-decision-model-14B')}`): {clean_manifest.get('hf_url')}\n\n"
                 f"Base Model: `{clean_manifest.get('base_model')}`\n"
                 f"Before Metrics: `{json.dumps(clean_manifest.get('baseline_metrics', {}))}`\n"
                 f"After Metrics: `{json.dumps(clean_manifest.get('metrics', {}))}`"
             )
-            subprocess.run(["gh", "release", "create", args.tag, "--title", f"Aachal Jev-LLM {args.tag}", "--notes", notes], check=True)
+            subprocess.run(["gh", "release", "create", args.tag, "--title", f"Aachal-System-1-decision-model-14B {args.tag}", "--notes", notes], check=True)
     return 0
 
 

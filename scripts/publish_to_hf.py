@@ -1,4 +1,4 @@
-"""Publish Jev-LLM (`Aachal`) adapter, Seaborn calibration plots, and Before/After Model Card to Hugging Face Hub.
+"""Publish Jev-LLM (`Aachal-System-1-decision-model-14B`) adapter, Seaborn plots, and Model Card to Hugging Face Hub.
 
 Reads HF_TOKEN from environment or .env (never hardcoded, never echoed).
 """
@@ -56,6 +56,7 @@ def _render_domain_table(metrics: Dict[str, Any], base_metrics: Dict[str, Any]) 
 def _render_sample_comparisons(
     baseline_samples: Optional[List[Dict[str, Any]]],
     after_samples: Optional[List[Dict[str, Any]]],
+    model_name: str = "Aachal-System-1-decision-model-14B",
 ) -> str:
     if not after_samples:
         return ""
@@ -71,7 +72,7 @@ def _render_sample_comparisons(
                 f"### Probe: `{nm}` (`{aft.get('primitive', '')}`)",
                 f"- **Context / Question**: {aft.get('context', '')} — *{aft.get('question', '')}*",
                 f"- **Before (Base Model, valid={bef.get('valid_json', 'False')})**: `{b_raw}`",
-                f"- **After (`Aachal`, valid={aft.get('valid_json', True)})**: `{a_raw}`",
+                f"- **After (`{model_name}`, valid={aft.get('valid_json', True)})**: `{a_raw}`",
                 "",
             ]
         )
@@ -83,6 +84,7 @@ def _render_plot_guides(
     metrics: Dict[str, Any],
     base_metrics: Dict[str, Any],
     cycles: int = 1,
+    model_name: str = "Aachal-System-1-decision-model-14B",
 ) -> str:
     """Render each Seaborn chart with detailed, reader-friendly 'What It Shows' & 'Why It Matters' guides."""
     def _pct(m: Dict[str, Any], key: str, default: str = "N/A") -> str:
@@ -124,7 +126,7 @@ def _render_plot_guides(
             [
                 (
                     f"**What it shows**: Side-by-side comparison of 5 headline metrics on held-out unseen prompts comparing the unmodified "
-                    f"`Base Model (Before)` (`n=30` baseline probes) against **Jev-LLM (`Aachal`, Cycle {cycles})** (`n={metrics.get('n_eval', 150)}`). "
+                    f"`Base Model (Before)` (`n=30` baseline probes) against **`{model_name}` (Cycle {cycles})** (`n={metrics.get('n_eval', 150)}`). "
                     f"JSON Schema Validity jumps from `{valid_before}` to **`{valid_after}`**, Noul AUROC rises from `{auroc_before}` (coin flip) to **`{auroc_after}`**, "
                     f"Positive Keep Prob Mean rises to **`{keep_after}`**, Calibration (`1 - ECE`) reaches **`{cal_after}`**, and Macro F1 moves from `0.0%` to **`{f1_after}`**. "
                     f"*(Visual reading note: the top-right legend box partially overlaps the `{cal_after}` label on the final bar, and baseline evaluation was capped at `n=30` after `30/30` untuned prompts failed strict JSON parsing.)*"
@@ -146,7 +148,7 @@ def _render_plot_guides(
                 ),
                 (
                     "**Why it matters**: In autonomous agents, raw accuracy without calibration is hazardous — a model predicting `p = 0.90` when it is only right `50%` of the time silently breaks safety and compaction thresholds. "
-                    "Together, these two plots prove **`Aachal`** cleanly separates true positives from true negatives and produces meaningful, trustworthy probabilities rather than degenerate constant outputs."
+                    f"Together, these two plots prove **`{model_name}`** cleanly separates true positives from true negatives and produces meaningful, trustworthy probabilities rather than degenerate constant outputs."
                 ),
             ],
         ),
@@ -169,7 +171,7 @@ def _render_plot_guides(
             [
                 (
                     f"**What it shows**: Domain-by-domain comparison (`30` held-out unseen prompts per domain) across `Accuracy (%)`, `JSON Valid (%)`, and `Pos Prob (%)` (blank for non-binary `choice`/`score` domains and `0`-parse baseline rows). "
-                    f"**`Aachal`** achieves `100.0%` on `score_governance` (`MAE = {score_mae_num}`), `90.0%` on `reasoning_retention`, `83.3%` on `noul_safety_gate`, and `76.7%` on `noul_compaction_keep`, while `choice_routing` sits at `43.3%` accuracy (`choice_ece = {choice_ece_num}`)."
+                    f"**`{model_name}`** achieves `100.0%` on `score_governance` (`MAE = {score_mae_num}`), `90.0%` on `reasoning_retention`, `83.3%` on `noul_safety_gate`, and `76.7%` on `noul_compaction_keep`, while `choice_routing` sits at `43.3%` accuracy (`choice_ece = {choice_ece_num}`)."
                 ),
                 (
                     "**Why it matters**: Headline averages can hide task-specific blind spots. "
@@ -288,10 +290,10 @@ def build_model_card(
         "04_domain_and_primitive_heatmap.png",
         "05_corpus_and_latency.png",
     ]
-    plot_md = _render_plot_guides(plots, metrics=metrics, base_metrics=base_m, cycles=cycles)
+    plot_md = _render_plot_guides(plots, metrics=metrics, base_metrics=base_m, cycles=cycles, model_name=name)
     domain_tbl = _render_domain_table(metrics, base_m)
     eco_md = _render_ecosystem_comparison(name, metrics)
-    samples_md = _render_sample_comparisons(baseline_samples, after_samples)
+    samples_md = _render_sample_comparisons(baseline_samples, after_samples, model_name=name)
     conv_text = "PASSED (8/8 gates)" if converged else f"Cycle {cycles} Checkpoint (4/8 gates passed; choice_routing & ECE refinement queued for Cycle 2)"
     mascot_md = (
         f'\n<p align="center">\n  <img src="{mascot_path}" width="160" alt="{name} — Open-Source Jev System-1 Anime Mascot" />\n</p>\n'
@@ -307,13 +309,16 @@ library_name: peft
 pipeline_tag: text-generation
 base_model: {base_model}
 tags:
+- aachal-system-1-decision-model-14b
 - aachal
+- system-1-decision-model
 - jev
 - rlcd
 - calibration
 - qlora
 - peft
 - qwen3
+- 14b
 - kaggle-t4
 - system-1
 model-index:
@@ -560,8 +565,8 @@ def publish_release(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Publish Aachal (Jev-LLM) release to Hugging Face Hub.")
-    parser.add_argument("--repo-id", default=os.getenv("HF_RELEASE_REPO_ID") or "Aachal")
+    parser = argparse.ArgumentParser(description="Publish Aachal-System-1-decision-model-14B release to Hugging Face Hub.")
+    parser.add_argument("--repo-id", default=os.getenv("HF_RELEASE_REPO_ID") or "Aachal-System-1-decision-model-14B")
     parser.add_argument("--adapter-dir", default="outputs/kaggle_run/jev_export/hf_release")
     parser.add_argument("--eval-metrics", default="outputs/kaggle_run/eval_reports/eval_metrics.json")
     parser.add_argument("--baseline-metrics", default="outputs/kaggle_run/eval_reports/baseline_metrics.json")

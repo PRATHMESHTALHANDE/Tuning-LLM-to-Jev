@@ -1,6 +1,6 @@
-# Before vs. After Evaluation Showcase: `Aachal` (Jev System-1 Qwen3-14B)
+# Before vs. After Evaluation Showcase: `Aachal-System-1-decision-model-14B` (`Qwen3-14B`)
 
-This showcase presents the **real empirical measurements** captured before and after converting `Qwen/Qwen3-14B` (`unsloth/Qwen3-14B-bnb-4bit`) into **`Aachal`** on **Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`, 5h 24m run)**.
+This showcase presents the **real empirical measurements** captured before and after converting `Qwen/Qwen3-14B` (`unsloth/Qwen3-14B-bnb-4bit`, **14B parameters**) into **`Aachal-System-1-decision-model-14B`** on **Kaggle Dual NVIDIA Tesla T4 (`GPU T4 x2`, 5h 24m run)**.
 
 - **Training Pipeline**: Stage A SFT (`2` epochs, `2,400` train samples) -> Stage B Calibrated Brier-DPO (`1` epoch, Cycle 1)
 - **Evaluation Split**: `n = 150` held-out samples with **disjoint `lineage_id`s and unseen wording templates** across 5 Jev domains (`30` samples/domain).
@@ -10,7 +10,7 @@ This showcase presents the **real empirical measurements** captured before and a
 
 ## 1. Overall Before vs. After Benchmark
 
-| Metric | Base Model (`Before`) | `Aachal` (`After` Cycle 1) | Measured Delta | Convergence Gate | Status |
+| Metric | Base Model (`Before`) | `Aachal-System-1-decision-model-14B` (`After` Cycle 1) | Measured Delta | Convergence Gate | Status |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | **JSON Schema Validity** | `0.0000` (`0.0%`) | **`0.9867`** (`98.7%`, `148/150`) | **`+98.7%`** | `>= 0.99` | Close (`-0.0033`) |
 | **Expected Calibration Error (`ECE`, `noul`)** | `1.0000` | **`0.0753`** | **`-0.9247`** | `<= 0.05` | Close (`+0.0253`) |
@@ -162,15 +162,15 @@ Cycle 1 cleanly passed **4/8** strict convergence gates (`Brier`, `AUROC`, `Posi
 
 ---
 
-## 6. Ecosystem Comparison: `Aachal` vs. Available `Jev` & `Laya` Models
+## 6. Ecosystem Comparison: `Aachal-System-1-decision-model-14B` vs. Available `Jev` & `Laya` Models
 
-> **Important Benchmark Caveat**: **`Aachal`** numbers below come from our `n = 150` unseen `Jev-Corpus-v1` split, whereas **`TypeSafe Jev 1.13`** and **`Convai Innovations Laya`** benchmarks come from independent Hugging Face evaluations on `LocalLLaMA/typed-decisions` (`400` test cases / `2,000` workflow decisions). Exact head-to-head ranking requires evaluating all three models on identical prompts.
+> **Important Benchmark Caveat**: **`Aachal-System-1-decision-model-14B`** numbers below come from our `n = 150` unseen `Jev-Corpus-v1` split, whereas **`TypeSafe Jev 1.13`** and **`Convai Innovations Laya`** benchmarks come from independent Hugging Face evaluations on `LocalLLaMA/typed-decisions` (`400` test cases / `2,000` workflow decisions). Exact head-to-head ranking requires evaluating all three models on identical prompts.
 
 ### Overview of Available `Jev` & `Laya` Variants
 
 | Model / Variant | Provider / License | Backbone / Params | Context Window | Intended Role & Baseline Traits |
 | :--- | :--- | :--- | :--- | :--- |
-| **`Bhupati1998/Aachal`** (Cycle 1) | Self-hosted (`Apache 2.0` LoRA) | `Qwen/Qwen3-14B` (`14B`, 4-bit NF4 QLoRA) | `2K–4K` T4 QLoRA (`Qwen3` long-ctx capable) | Auditable System-1/2 decisions emitting calibrated probabilities + `evidence_anchors` + `rationale`. |
+| **`Bhupati1998/Aachal-System-1-decision-model-14B`** (Cycle 1) | Self-hosted (`Apache 2.0` LoRA) | `Qwen/Qwen3-14B` (`14B`, 4-bit NF4 QLoRA) | `2K–4K` T4 QLoRA (`Qwen3` long-ctx capable) | Auditable System-1/2 decisions emitting calibrated probabilities + `evidence_anchors` + `rationale`. |
 | **TypeSafe `Jev` (`1.13` / `1.14`)** | TypeSafe AI (Proprietary API) | Non-autoregressive System-1 | `64K` standard (`262K` extended gateways) | Hosted `$0.042/1M` input (`$0` output) API supporting `noul`, `choice`, `score`, and image `box` (`1.14`). |
 | **`convaiinnovations/laya`** | Convai Innovations (`Apache 2.0`) | `ModernBERT-large` (`421M`) | `512` tokens | English foundation encoder meant to be fine-tuned (`~0.362` acc, `~0.316` Brier, `~0.175` ECE zero-shot). |
 | **`convaiinnovations/laya-multilingual`** | Convai Innovations (`Apache 2.0`) | `mmBERT-base` (`322M`) | `1,024` tokens (up to `8K` RoPE) | 100+ language encoder, ~2.2x faster (`~0.342` acc, `~0.439` Brier, `~0.285` ECE zero-shot). |
@@ -178,7 +178,7 @@ Cycle 1 cleanly passed **4/8** strict convergence gates (`Brier`, `AUROC`, `Posi
 
 ### Quantitative & Architectural Comparison
 
-| Metric / Capability | **`Aachal` (Cycle 1)** | **TypeSafe `Jev 1.13` / `1.14`** | **`Laya` (`laya-typed-decisions` `421M`)** |
+| Metric / Capability | **`Aachal-System-1-decision-model-14B` (Cycle 1)** | **TypeSafe `Jev 1.13` / `1.14`** | **`Laya` (`laya-typed-decisions` `421M`)** |
 | :--- | :---: | :---: | :---: |
 | **Zero-Shot Unseen Schemas** | Requires tuning (`0% -> 98.7%`) | **Best zero-shot generalization** | Weak zero-shot (`~34–36%` acc) |
 | **Accuracy (Respective Splits)** | `100%` score, `90%` retention, `83.3%` safety, `76.7%` compaction, **`43.3%` choice** | `72.7%` *(typed-decisions)* | **`72.7%–76.6%`** *(typed-decisions)* |

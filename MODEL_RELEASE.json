@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "published_at_utc": "2026-12-05T19:57:02Z",
-  "hf_repo_id": "Bhupati1998/Aachal",
-  "hf_url": "https://huggingface.co/Bhupati1998/Aachal",
-  "hf_commit_sha": "e22c16c69769c7ad33482b1f5e19387917655eda",
+  "published_at_utc": "2026-12-06T10:42:07Z",
+  "hf_repo_id": "Bhupati1998/Aachal-System-1-decision-model-14B",
+  "hf_url": "https://huggingface.co/Bhupati1998/Aachal-System-1-decision-model-14B",
+  "hf_commit_sha": "4011b6af9d3e277bc8031d52143aad478e07aa8a",
   "base_model": "Qwen/Qwen3-14B",
   "quantized_loader_id": "unsloth/Qwen3-14B-bnb-4bit",
   "model_tier": "tier3_14b",
