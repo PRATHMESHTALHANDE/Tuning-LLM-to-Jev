@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from scripts.publish_to_hf import build_model_card, stage_clean_release
+from scripts.publish_to_hf import build_model_card, stage_clean_release, stage_embedded_dataset
 from scripts.release_to_github import render_release_block, update_readme_release_section
 from scripts.secret_scan import scan_repository
 
@@ -96,7 +96,38 @@ def test_stage_clean_release_excludes_ref_and_secrets(tmp_path: Path):
 def test_user_docs_and_12_technology_guides_exist():
     assert Path("docs/USER_GUIDE.md").exists()
     assert Path("docs/EVALUATION_SHOWCASE.md").exists()
+    assert Path("data/README.md").exists()
     tech_files = sorted(Path("docs/technologies").glob("*.md"))
     assert len(tech_files) == 12
     assert len(list(Path("docs/assets/plots").glob("*.png"))) == 5
+
+
+def test_stage_embedded_dataset_and_model_card_bundling(tmp_path: Path):
+    data_dir = tmp_path / "data"
+    for sub, fname in [("sft", "jev_sft_v1.jsonl"), ("rl", "jev_dpo_v1.jsonl"), ("evaluation", "jev_eval_v1.jsonl")]:
+        (data_dir / sub).mkdir(parents=True)
+        (data_dir / sub / fname).write_text('{"ok": true}\n', encoding="utf-8")
+    (data_dir / "evaluation" / "manifest.json").write_text(
+        json.dumps({"stats": {"train_records": 2400, "val_records": 300, "eval_records": 300, "train_lineages": 480, "val_lineages": 60, "eval_lineages": 60}}),
+        encoding="utf-8",
+    )
+    (data_dir / "README.md").write_text("# Dataset\n", encoding="utf-8")
+
+    stage = tmp_path / "stage"
+    stage.mkdir()
+    copied, stats = stage_embedded_dataset(data_dir, stage)
+    assert "dataset/sft/jev_sft_v1.jsonl" in copied
+    assert (stage / "dataset" / "rl" / "jev_dpo_v1.jsonl").exists()
+    assert stats["train_records"] == 2400
+
+    card = build_model_card(
+        repo_id="Bhupati1998/Aachal-System-1-decision-model-14B",
+        base_model="Qwen/Qwen3-14B",
+        github_url="https://github.com/PRATHMESHTALHANDE/Tuning-LLM-to-Jev",
+        metrics={"json_schema_validity": 0.9867, "ece": 0.0753, "brier_score": 0.1166, "auroc": 0.9213, "macro_f1": 0.5428, "positive_keep_prob_mean": 0.6781},
+        dataset_files=copied,
+        dataset_stats=stats,
+    )
+    assert "## Embedded Tuning Dataset (`dataset/`)" in card
+    assert "hf://models/{MODEL_REPO}/dataset/sft/jev_sft_v1.jsonl" in card
 

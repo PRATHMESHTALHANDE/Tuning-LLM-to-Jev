@@ -1,9 +1,9 @@
 {
   "schema_version": "1.0",
-  "published_at_utc": "2026-12-06T10:42:07Z",
+  "published_at_utc": "2026-12-07T15:10:53Z",
   "hf_repo_id": "Bhupati1998/Aachal-System-1-decision-model-14B",
   "hf_url": "https://huggingface.co/Bhupati1998/Aachal-System-1-decision-model-14B",
-  "hf_commit_sha": "4011b6af9d3e277bc8031d52143aad478e07aa8a",
+  "hf_commit_sha": "089b111802ca375e6a29104db7009fd22898e9f8",
   "base_model": "Qwen/Qwen3-14B",
   "quantized_loader_id": "unsloth/Qwen3-14B-bnb-4bit",
   "model_tier": "tier3_14b",
@@ -85,5 +85,24 @@
     "04_domain_and_primitive_heatmap.png",
     "05_corpus_and_latency.png"
   ],
+  "dataset_files": [
+    "dataset/README.md",
+    "dataset/sft/jev_sft_v1.jsonl",
+    "dataset/sft/jev_val_v1.jsonl",
+    "dataset/rl/jev_dpo_v1.jsonl",
+    "dataset/rl/jev_grpo_v1.jsonl",
+    "dataset/evaluation/jev_eval_v1.jsonl",
+    "dataset/evaluation/manifest.json"
+  ],
+  "dataset_stats": {
+    "raw": 3000,
+    "deduplicated": 3000,
+    "train_records": 2400,
+    "val_records": 300,
+    "eval_records": 300,
+    "train_lineages": 480,
+    "val_lineages": 60,
+    "eval_lineages": 60
+  },
   "github_repo_url": "https://github.com/PRATHMESHTALHANDE/Tuning-LLM-to-Jev"
 }

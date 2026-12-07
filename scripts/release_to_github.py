@@ -295,6 +295,34 @@ def render_release_block(manifest: Dict[str, Any], assets_dir: Path = Path("docs
         ]
     )
 
+    ds_stats = manifest.get("dataset_stats") or {}
+    if manifest.get("dataset_files") or Path("data/evaluation/manifest.json").exists():
+        tr_n = ds_stats.get("train_records", 2400)
+        va_n = ds_stats.get("val_records", 300)
+        ev_n = ds_stats.get("eval_records", 300)
+        hf_ds_url = f"{hf_url}/tree/main/dataset" if hf_repo != "TBD" else "#"
+        lines.extend(
+            [
+                "",
+                "### Embedded Tuning Dataset (Inside Hugging Face Model & GitHub `data/`)",
+                "",
+                f"- **Hugging Face Bundled Dataset (`dataset/` inside `{model_name}`)**: [{hf_repo}/dataset]({hf_ds_url}) *(hosted directly under the model repo — no separate dataset repo)*",
+                f"- **GitHub Local Copy & Guide**: [`data/`](data/) ([`data/README.md`](data/README.md))",
+                f"- **Disjoint Lineage Splits (`seed=42`)**: `{tr_n:,}` train SFT/DPO/GRPO (`480` lineages × `5` domains), `{va_n:,}` validation (`60` lineages), `{ev_n:,}` unseen-template held-out eval (`60` lineages)",
+                "",
+                "```python",
+                "from datasets import load_dataset",
+                "sft_ds = load_dataset(",
+                '    "json",',
+                "    data_files={",
+                f'        "train": "hf://models/{hf_repo}/dataset/sft/jev_sft_v1.jsonl",',
+                f'        "validation": "hf://models/{hf_repo}/dataset/sft/jev_val_v1.jsonl",',
+                "    },",
+                ")",
+                "```",
+            ]
+        )
+
     lines.append(RELEASE_END)
     return "\n".join(lines)
 
@@ -344,6 +372,8 @@ def main() -> int:
         "baseline_metrics",
         "metrics",
         "plots",
+        "dataset_files",
+        "dataset_stats",
         "github_repo_url",
     }
     clean_manifest = {k: v for k, v in manifest.items() if k in safe_keys}
@@ -354,7 +384,7 @@ def main() -> int:
     subprocess.run([sys.executable, "-m", "pytest", "tests/", "-v"], check=True)
 
     if args.push:
-        subprocess.run(["git", "add", "MODEL_RELEASE.json", "README.md", "docs/"], check=True)
+        subprocess.run(["git", "add", "MODEL_RELEASE.json", "README.md", "docs/", "data/"], check=True)
         subprocess.run(
             ["git", "commit", "-m", f"release: publish {clean_manifest.get('hf_repo_id')} Before/After showcase & plots"],
             check=True,

@@ -267,6 +267,107 @@ def _render_ecosystem_comparison(name: str, metrics: Dict[str, Any]) -> str:
     )
 
 
+def stage_embedded_dataset(
+    data_dir: Path,
+    stage_root: Path,
+    allowed_subdirs: Sequence[str] = ("sft", "rl", "evaluation"),
+) -> tuple[List[str], Dict[str, Any]]:
+    """Copy clean lineage-isolated JSONL splits and manifest into stage_root/dataset/."""
+    if not data_dir.exists():
+        return [], {}
+    dest_root = stage_root / "dataset"
+    if dest_root.exists():
+        shutil.rmtree(dest_root)
+    dest_root.mkdir(parents=True, exist_ok=True)
+
+    copied: List[str] = []
+    readme_src = data_dir / "README.md"
+    if readme_src.is_file():
+        shutil.copy2(readme_src, dest_root / "README.md")
+        copied.append("dataset/README.md")
+
+    for sub in allowed_subdirs:
+        sub_src = data_dir / sub
+        if not sub_src.is_dir():
+            continue
+        sub_dest = dest_root / sub
+        sub_dest.mkdir(parents=True, exist_ok=True)
+        for item in sorted(sub_src.iterdir()):
+            if not item.is_file():
+                continue
+            if item.name.startswith(".env") or item.suffix in {".key", ".pem", ".secret"}:
+                continue
+            if item.suffix in {".jsonl", ".json", ".md", ".parquet"}:
+                shutil.copy2(item, sub_dest / item.name)
+                copied.append(f"dataset/{sub}/{item.name}")
+
+    manifest_path = data_dir / "evaluation" / "manifest.json"
+    stats: Dict[str, Any] = {}
+    if manifest_path.is_file():
+        try:
+            m_obj = json.loads(manifest_path.read_text(encoding="utf-8"))
+            stats = m_obj.get("stats", {}) or {}
+        except json.JSONDecodeError:
+            stats = {}
+    return copied, stats
+
+
+def _render_embedded_dataset_section(
+    repo_id: str,
+    dataset_files: Optional[List[str]] = None,
+    dataset_stats: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Render Model Card documentation for the bundled dataset/ folder inside the model repo."""
+    if not dataset_files:
+        return ""
+    stats = dataset_stats or {}
+    tr_n = stats.get("train_records", 2400)
+    va_n = stats.get("val_records", 300)
+    ev_n = stats.get("eval_records", 300)
+    tr_l = stats.get("train_lineages", 480)
+    va_l = stats.get("val_lineages", 60)
+    ev_l = stats.get("eval_lineages", 60)
+
+    lines = [
+        "## Embedded Tuning Dataset (`dataset/`)",
+        "",
+        (
+            f"All synthetic, lineage-isolated splits used to tune and evaluate `{repo_id.split('/')[-1]}` are bundled "
+            f"**directly inside this model repository** under [`dataset/`](dataset/README.md) "
+            f"(no separate standalone dataset repo). Splits are strictly grouped by `lineage_id` "
+            f"(`{tr_n:,}` train across `{tr_l}` lineages, `{va_n:,}` validation across `{va_l}` lineages, "
+            f"`{ev_n:,}` unseen-template evaluation across `{ev_l}` lineages)."
+        ),
+        "",
+        "| File Inside This Model Repo | Stage / Purpose | Rows |",
+        "| :--- | :--- | :---: |",
+        f"| [`dataset/sft/jev_sft_v1.jsonl`](dataset/sft/jev_sft_v1.jsonl) | Stage A SFT ChatML training messages | `{tr_n:,}` |",
+        f"| [`dataset/sft/jev_val_v1.jsonl`](dataset/sft/jev_val_v1.jsonl) | Stage A SFT validation split | `{va_n:,}` |",
+        f"| [`dataset/rl/jev_dpo_v1.jsonl`](dataset/rl/jev_dpo_v1.jsonl) | Stage B Calibrated-DPO (`chosen` vs. uncalibrated `rejected`) | `{tr_n:,}` |",
+        f"| [`dataset/rl/jev_grpo_v1.jsonl`](dataset/rl/jev_grpo_v1.jsonl) | Online GRPO prompts & reward metadata | `{tr_n:,}` |",
+        f"| [`dataset/evaluation/jev_eval_v1.jsonl`](dataset/evaluation/jev_eval_v1.jsonl) | Disjoint unseen-template held-out eval split | `{ev_n:,}` |",
+        "| [`dataset/evaluation/manifest.json`](dataset/evaluation/manifest.json) | Split counts & locked `eval_sha256` checksum | — |",
+        "",
+        "### Load Directly in Python (`datasets` / `huggingface_hub`)",
+        "",
+        "```python",
+        "from datasets import load_dataset",
+        "",
+        f'MODEL_REPO = "{repo_id}"',
+        "sft_ds = load_dataset(",
+        '    "json",',
+        "    data_files={",
+        '        "train": f"hf://models/{MODEL_REPO}/dataset/sft/jev_sft_v1.jsonl",',
+        '        "validation": f"hf://models/{MODEL_REPO}/dataset/sft/jev_val_v1.jsonl",',
+        "    },",
+        ")",
+        'dpo_ds = load_dataset("json", data_files=f"hf://models/{MODEL_REPO}/dataset/rl/jev_dpo_v1.jsonl", split="train")',
+        'eval_ds = load_dataset("json", data_files=f"hf://models/{MODEL_REPO}/dataset/evaluation/jev_eval_v1.jsonl", split="train")',
+        "```",
+    ]
+    return "\n".join(lines)
+
+
 def build_model_card(
     repo_id: str,
     base_model: str,
@@ -280,6 +381,8 @@ def build_model_card(
     cycles: int = 1,
     converged: Optional[bool] = None,
     mascot_path: Optional[str] = "assets/aachal_mascot.jpg",
+    dataset_files: Optional[List[str]] = None,
+    dataset_stats: Optional[Dict[str, Any]] = None,
 ) -> str:
     name = repo_id.split("/")[-1]
     base_m = baseline_metrics or {}
@@ -293,6 +396,7 @@ def build_model_card(
     plot_md = _render_plot_guides(plots, metrics=metrics, base_metrics=base_m, cycles=cycles, model_name=name)
     domain_tbl = _render_domain_table(metrics, base_m)
     eco_md = _render_ecosystem_comparison(name, metrics)
+    dataset_md = _render_embedded_dataset_section(repo_id, dataset_files=dataset_files, dataset_stats=dataset_stats)
     samples_md = _render_sample_comparisons(baseline_samples, after_samples, model_name=name)
     conv_text = "PASSED (8/8 gates)" if converged else f"Cycle {cycles} Checkpoint (4/8 gates passed; choice_routing & ECE refinement queued for Cycle 2)"
     mascot_md = (
@@ -385,7 +489,7 @@ Instead of verbose prose, **`{name}`** emits strict JSON conforming to three typ
 
 ---
 
-{samples_md}
+{dataset_md + "\n\n---\n\n" if dataset_md else ""}{samples_md}
 
 ## Quickstart Inference (PEFT 4-bit)
 
@@ -494,6 +598,8 @@ def publish_release(
         shutil.copy2(mascot_src, stage_root / "assets" / "aachal_mascot.jpg")
         mascot_rel = "assets/aachal_mascot.jpg"
 
+    dataset_files, dataset_stats = stage_embedded_dataset(Path("data"), stage_root)
+
     manifest_src = stage_root / "release_manifest.json"
     manifest_obj = json.loads(manifest_src.read_text(encoding="utf-8")) if manifest_src.exists() else {}
     quant_loader = manifest_obj.get("quantized_loader_id", "unsloth/Qwen3-14B-bnb-4bit")
@@ -514,6 +620,8 @@ def publish_release(
             cycles=cycles,
             converged=converged,
             mascot_path=mascot_rel,
+            dataset_files=dataset_files or None,
+            dataset_stats=dataset_stats or None,
         ),
         encoding="utf-8",
     )
@@ -548,6 +656,8 @@ def publish_release(
         "baseline_metrics": {k: v for k, v in base_metrics.items() if k != "domain_breakdown"},
         "metrics": metrics,
         "plots": copied_plots,
+        "dataset_files": dataset_files,
+        "dataset_stats": dataset_stats,
         "github_repo_url": github_url,
     }
     manifest_src.write_text(json.dumps(updated_manifest, indent=2) + "\n", encoding="utf-8")

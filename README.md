@@ -15,7 +15,7 @@ Turn an open-weights **14B** LLM on **free Kaggle Dual NVIDIA Tesla T4 (`GPU T4 
 [![Base Model](https://img.shields.io/badge/Base-Qwen/Qwen3--14B-blue.svg)](https://huggingface.co/Qwen/Qwen3-14B)
 
 - **Released Model (`Aachal-System-1-decision-model-14B`)**: [Bhupati1998/Aachal-System-1-decision-model-14B](https://huggingface.co/Bhupati1998/Aachal-System-1-decision-model-14B)
-- **Hugging Face Revision**: `4011b6af9d3e` | **Status**: `CYCLE_1_PUBLISHED (4/8 Gates Passed)`
+- **Hugging Face Revision**: `089b111802ca` | **Status**: `CYCLE_1_PUBLISHED (4/8 Gates Passed)`
 - **Base Model**: `Qwen/Qwen3-14B` (`14B` parameters, `tier3_14b` via `calibrated_dpo`)
 
 ### Before vs. After Jev Conversion (`n=150` Held-Out Unseen Samples)
@@ -80,12 +80,30 @@ Turn an open-weights **14B** LLM on **free Kaggle Dual NVIDIA Tesla T4 (`GPU T4 
 - **Speed & short-payload triage (`<= 1K` tokens)**: **`convaiinnovations/laya-typed-decisions`** (`~33 ms`, strong fine-tuned Brier `0.062`, needs temperature scaling).
 - **Zero-shot breadth & massive context (`64K-262K`)**: **`TypeSafe Jev 1.14`** (no training needed, `100%` non-autoregressive schema guarantee, paid external API).
 - **Private, auditable decisions (`evidence_anchors`) & low raw ECE**: **`Aachal-System-1-decision-model-14B`** wins on safety/compaction/scoring explainability and zero API cost, while Cycle 2 targets `choice_routing` (`43.3%`). See [docs/EVALUATION_SHOWCASE.md](docs/EVALUATION_SHOWCASE.md#6-ecosystem-comparison-aachal-system-1-decision-model-14b-vs-available-jev--laya-models) for the full breakdown.
+
+### Embedded Tuning Dataset (Inside Hugging Face Model & GitHub `data/`)
+
+- **Hugging Face Bundled Dataset (`dataset/` inside `Aachal-System-1-decision-model-14B`)**: [Bhupati1998/Aachal-System-1-decision-model-14B/dataset](https://huggingface.co/Bhupati1998/Aachal-System-1-decision-model-14B/tree/main/dataset) *(hosted directly under the model repo — no separate dataset repo)*
+- **GitHub Local Copy & Guide**: [`data/`](data/) ([`data/README.md`](data/README.md))
+- **Disjoint Lineage Splits (`seed=42`)**: `2,400` train SFT/DPO/GRPO (`480` lineages × `5` domains), `300` validation (`60` lineages), `300` unseen-template held-out eval (`60` lineages)
+
+```python
+from datasets import load_dataset
+sft_ds = load_dataset(
+    "json",
+    data_files={
+        "train": "hf://models/Bhupati1998/Aachal-System-1-decision-model-14B/dataset/sft/jev_sft_v1.jsonl",
+        "validation": "hf://models/Bhupati1998/Aachal-System-1-decision-model-14B/dataset/sft/jev_val_v1.jsonl",
+    },
+)
+```
 <!-- HF_RELEASE_END -->
 
 ---
 
 ## Quick Navigation
 - **Full Before-vs-After Results & Visuals**: [docs/EVALUATION_SHOWCASE.md](docs/EVALUATION_SHOWCASE.md)
+- **Bundled Tuning & Eval Dataset**: [`data/`](data/) ([`data/README.md`](data/README.md)) & [Hugging Face `dataset/` folder](https://huggingface.co/Bhupati1998/Aachal-System-1-decision-model-14B/tree/main/dataset)
 - **Beginner-Friendly User Guide (4 Modules)**: [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
 - **Complete 12-Doc Technology Reference Library**: [docs/technologies/](docs/technologies/) *(below)*
 - **Self-Contained Kaggle Training Notebook**: [notebooks/01_kaggle_t4_jev_master.ipynb](notebooks/01_kaggle_t4_jev_master.ipynb)
@@ -147,6 +165,7 @@ python scripts/release_to_github.py --push       # Sync manifest & Before/After 
 
 - [`Agent.md`](Agent.md) / [`AGENTS.md`](AGENTS.md) — Master engineering spec & Kaggle Dual-T4 invariants
 - [`plan.md`](plan.md) — Phased implementation roadmap
+- [`data/`](data/) — Lineage-isolated SFT (`2,400`), Val (`300`), DPO (`2,400`), GRPO (`2,400`), and Disjoint Eval (`300`) JSONL splits ([`data/README.md`](data/README.md))
 - [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) — Modular user guide (System-1 Jev concepts, reading charts, inference & reproduction)
 - [`docs/EVALUATION_SHOWCASE.md`](docs/EVALUATION_SHOWCASE.md) — Full Before-vs-After benchmark, domain table & 5 Seaborn plots
 - [`docs/technologies/`](docs/technologies/) — 12 standalone per-technology reference `.md` docs

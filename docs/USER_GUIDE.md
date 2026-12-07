@@ -83,4 +83,13 @@ To run **Cycle 2** later without starting from scratch:
 1. Ensure `HF_TOKEN` is attached in Kaggle **Add-ons -> Secrets**.
 2. Cell 4 downloads your Stage A + Cycle 1 checkpoint from your private checkpoint repo and resumes directly in Stage B Cycle 2 (~2.5h).
 
+### How to Load or Reuse the Bundled Tuning Dataset
+All `600`-lineage (`2,400` train / `300` val / `300` unseen eval) splits are bundled directly inside the model repo on Hugging Face ([`Bhupati1998/Aachal-System-1-decision-model-14B/tree/main/dataset`](https://huggingface.co/Bhupati1998/Aachal-System-1-decision-model-14B/tree/main/dataset)) and in [`data/`](../data/README.md) — no separate standalone dataset repo required:
+```python
+from datasets import load_dataset
+MODEL_REPO = "Bhupati1998/Aachal-System-1-decision-model-14B"
+sft_ds = load_dataset("json", data_files={"train": f"hf://models/{MODEL_REPO}/dataset/sft/jev_sft_v1.jsonl", "validation": f"hf://models/{MODEL_REPO}/dataset/sft/jev_val_v1.jsonl"})
+dpo_ds = load_dataset("json", data_files=f"hf://models/{MODEL_REPO}/dataset/rl/jev_dpo_v1.jsonl", split="train")
+```
+
 For deep-dive implementation details on every single tool and library used, see the **12 Technology Reference Documents** in [docs/technologies/](technologies/).

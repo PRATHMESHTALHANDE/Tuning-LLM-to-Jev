@@ -34,12 +34,10 @@ outputs/kaggle_run/
 outputs/release_stage/
 outputs/evaluation/
 
-# Large Data, Models & Checkpoints
+# Large Raw / Scratch Data, Models & Checkpoints (final lineage splits in data/ are tracked cleanly)
 data/raw/
 data/interim/
 data/processed/
-data/sft/*.jsonl
-data/rl/*.jsonl
 models/base/
 models/adapters/
 models/gguf/

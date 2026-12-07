@@ -1,17 +1,21 @@
 {
+  "profile": "kaggle",
+  "num_lineages": 600,
+  "seed": 42,
   "stats": {
-    "raw": 1200,
-    "deduplicated": 1200,
-    "train_records": 960,
-    "val_records": 120,
-    "eval_records": 120,
-    "train_lineages": 192,
-    "val_lineages": 24,
-    "eval_lineages": 24
+    "raw": 3000,
+    "deduplicated": 3000,
+    "train_records": 2400,
+    "val_records": 300,
+    "eval_records": 300,
+    "train_lineages": 480,
+    "val_lineages": 60,
+    "eval_lineages": 60
   },
-  "eval_sha256": "de8b23bc95ff86a1fd7ee16f5402e09c1351b51892b04937775f8721ccceda1c",
+  "eval_sha256": "ea3e250251914c170f3ebb99e9e88a664d406aeed12378d56989f23796d1ba76",
   "files": {
     "sft": "data\\sft\\jev_sft_v1.jsonl",
+    "val": "data/sft/jev_val_v1.jsonl",
     "dpo": "data\\rl\\jev_dpo_v1.jsonl",
     "grpo": "data\\rl\\jev_grpo_v1.jsonl",
     "eval": "data\\evaluation\\jev_eval_v1.jsonl"
